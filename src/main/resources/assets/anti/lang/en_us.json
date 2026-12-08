@@ -1,0 +1,20 @@
+{
+  "key.anti.menu": "Open ANTI builder",
+  "key.anti.hologram.forward": "Hologram: away",
+  "key.anti.hologram.back": "Hologram: closer",
+  "key.anti.hologram.left": "Hologram: left",
+  "key.anti.hologram.right": "Hologram: right",
+  "key.anti.hologram.up": "Hologram: up",
+  "key.anti.hologram.down": "Hologram: down",
+  "key.anti.hologram.rotate": "Hologram: rotate",
+  "key.anti.hologram.build": "Hologram: build",
+  "key.anti.hologram.remove": "Hologram: remove",
+  "key.anti.hologram.next": "Hologram: next",
+  "key.anti.hologram.snap": "Hologram: snap to chunks",
+  "key.anti.edit": "Building editor (toggle)",
+  "key.anti.edit.house": "Editor: select house under crosshair",
+  "key.anti.edit.traffic": "Editor: cars on the selected road",
+  "key.anti.hologram.regen": "Hologram: new seed",
+  "key.anti.hologram.detail": "Hologram: detail (full / simple / bounds)",
+  "key.category.anti.category": "ANTI"
+}

@@ -14,3 +14,7 @@ Generate houses, apartment buildings, and high-rises with customizable footprint
 ## License
 
 All rights reserved. See [LICENSE.txt](LICENSE.txt).
+
+## Build from source
+
+Use JDK 25. From the repository root, run `./gradlew build` on macOS or Linux, or `gradlew.bat build` on Windows. The playable mod JAR is written to `build/libs/anti-1.0.0+26.3.jar`.

@@ -1,0 +1,20 @@
+{
+  "key.anti.menu": "Открыть меню строителя ANTI",
+  "key.anti.hologram.forward": "Схема: от себя",
+  "key.anti.hologram.back": "Схема: к себе",
+  "key.anti.hologram.left": "Схема: влево",
+  "key.anti.hologram.right": "Схема: вправо",
+  "key.anti.hologram.up": "Схема: выше",
+  "key.anti.hologram.down": "Схема: ниже",
+  "key.anti.hologram.rotate": "Схема: повернуть",
+  "key.anti.hologram.build": "Схема: построить",
+  "key.anti.hologram.remove": "Схема: убрать",
+  "key.anti.hologram.next": "Схема: следующая",
+  "key.anti.hologram.snap": "Схема: привязка к чанкам",
+  "key.anti.edit": "Редактор построек (вкл/выкл)",
+  "key.anti.edit.house": "Редактор: выделить дом под прицелом",
+  "key.anti.edit.traffic": "Редактор: машины на выделенной дороге",
+  "key.anti.hologram.regen": "Схема: новый seed",
+  "key.anti.hologram.detail": "Схема: детализация (полная / упрощённая / габариты)",
+  "key.category.anti.category": "ANTI"
+}

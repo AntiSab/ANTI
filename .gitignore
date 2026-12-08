@@ -1,0 +1,15 @@
+# Gradle / Loom
+/.gradle/
+/build/
+/run/
+/logs/
+
+# IDE
+/.idea/
+*.iml
+/out/
+
+# Локальный трекер задач: markdown-файлы фич, по AGENTS.md они живут только в рабочем каталоге
+/.scratch/
+/.idea/vcs.xml
+__pycache__/

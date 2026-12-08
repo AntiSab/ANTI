@@ -1,0 +1,458 @@
+{
+  "schema": 1,
+  "_comment": [
+    "ШАБЛОН ПАЛИТР ДЛЯ ANTI.",
+    "Положите заполненный файл в папку config/anti/palettes/ (рядом с папкой mods) под любым именем *.json (но не default_palettes.json: его обновляет мод) и введите в игре /anti palettes reload.",
+    "Каждая палитра: id (строчные латинские буквы, цифры, _ и -), name (название для списка), materials (роль -> блок).",
+    "Блок: идентификатор namespace:block_id; блоки других модов тоже подойдут, если мод установлен.",
+    "Необязательное поле variants: роль -> список {block, weight} (вес 1–1000) для случайного выбора блока: пёстрая облицовка, разные плиты. Если variants задан для роли, materials для неё не используется.",
+    "Необязательное поле gradient: список ролей (например [\"facade_primary\"]), у которых variants — не случайная смесь, а вертикальный градиент: блоки идут СНИЗУ ВВЕРХ, вес — толщина полосы по высоте здания, границы полос слегка размыты. Градиентные палитры grad_* из default_palettes.json — готовые примеры.",
+    "Окна и облицовка: если яркость окна и основной облицовки почти совпадает (чёрное стекло в чёрной стене), ANTI сам заменит окно на контрастное стекло и предупредит.",
+    "Для balcony_railing, balcony_floor и balcony_door вариант выбирается один раз на весь балкон; для остальных ролей — для каждого блока отдельно.",
+    "Если блока нет в игре или он не подходит роли (например, не ступени для roof_stairs), ANTI подставит запасной и предупредит.",
+    "Роль можно не указывать: возьмётся запасной блок из поля default.",
+    "Палитры можно создавать прямо в игре: меню (клавиша K) → Материалы → Палитра → Новая. Файл сохранится в эту папку."
+  ],
+  "roles": {
+    "foundation": {
+      "what": "Фундамент и цоколь (нижний ряд стен)",
+      "needs": "Полный блок",
+      "default": "minecraft:stone_bricks"
+    },
+    "structure": {
+      "what": "Угловые столбцы здания",
+      "needs": "Полный блок",
+      "default": "minecraft:light_gray_concrete"
+    },
+    "facade_primary": {
+      "what": "Основная облицовка стен",
+      "needs": "Полный блок",
+      "default": "minecraft:white_concrete"
+    },
+    "facade_secondary": {
+      "what": "Акцентная облицовка: пояса по перекрытиям",
+      "needs": "Полный блок",
+      "default": "minecraft:gray_concrete"
+    },
+    "floor": {
+      "what": "Полы и потолки внутри",
+      "needs": "Полный блок",
+      "default": "minecraft:smooth_stone"
+    },
+    "window": {
+      "what": "Остекление",
+      "needs": "Полный блок (стекло)",
+      "default": "minecraft:glass"
+    },
+    "door": {
+      "what": "Входная дверь",
+      "needs": "Дверь",
+      "default": "minecraft:spruce_door"
+    },
+    "stairs": {
+      "what": "Внутренняя лестница",
+      "needs": "Ступени",
+      "default": "minecraft:oak_stairs"
+    },
+    "roof_stairs": {
+      "what": "Скаты крыши",
+      "needs": "Ступени",
+      "default": "minecraft:deepslate_tile_stairs"
+    },
+    "roof_block": {
+      "what": "Конёк и плоская кровля",
+      "needs": "Полный блок",
+      "default": "minecraft:deepslate_tiles"
+    },
+    "roof_trim": {
+      "what": "Парапет плоской крыши",
+      "needs": "Полный блок",
+      "default": "minecraft:polished_deepslate"
+    },
+    "balcony_floor": {
+      "what": "Пол балкона (две плиты в глубину)",
+      "needs": "Плита",
+      "default": "minecraft:smooth_stone_slab"
+    },
+    "balcony_railing": {
+      "what": "Прутья балкона. Любые прутья (_bars) заменяются вощёными медными: стадия окисления подбирается под цвет основной облицовки (тёплые стены — свежая медь, песочные — потемневшая, серые и зелёные — позеленевшая, голубые и белые — окисленная). Забор и другие блоки остаются как заданы. Если задан variants, материал выбирается один раз на весь балкон",
+      "needs": "Прутья/панель/забор (соединяются с соседями) или полный блок",
+      "default": "вощёные медные прутья под цвет облицовки (minecraft:iron_bars, если меди в игре нет)"
+    },
+    "balcony_door": {
+      "what": "Дверь на балкон",
+      "needs": "Дверь",
+      "default": "minecraft:oak_door"
+    },
+    "ac_unit": {
+      "what": "Кондиционер: нижний блок снаружи",
+      "needs": "Полный блок",
+      "default": "minecraft:iron_block"
+    },
+    "ac_vent": {
+      "what": "Кондиционер: люк сверху на блоке",
+      "needs": "Люк",
+      "default": "minecraft:iron_trapdoor"
+    },
+    "shutter": {
+      "what": "Люки на фасаде: ставни и рамки окон, ламели над остеклением, перегородки",
+      "needs": "Люк",
+      "default": "люк из дерева входной двери (minecraft:spruce_trapdoor, если подобрать нельзя)"
+    },
+    "frame_shelf": {
+      "what": "Рамки окон доходного дома: боковины из полок",
+      "needs": "Блок с направлением (полка)",
+      "default": "полка из дерева входной двери (minecraft:spruce_shelf, если подобрать нельзя)"
+    },
+    "frame_stairs": {
+      "what": "Рамки окон доходного дома: ступени арок и подоконников",
+      "needs": "Ступени",
+      "default": "ступени из дерева входной двери (minecraft:spruce_stairs)"
+    },
+    "balcony_gate": {
+      "what": "Балкон: калитка в ограждении",
+      "needs": "Блок с направлением (калитка)",
+      "default": "калитка из дерева входной двери (minecraft:spruce_fence_gate)"
+    },
+    "frame_slab": {
+      "what": "Рамки окон доходного дома: плиты замков и фронтончиков",
+      "needs": "Плита",
+      "default": "плита из дерева входной двери (minecraft:spruce_slab)"
+    },
+    "sill": {
+      "what": "Подоконники и перемычки",
+      "needs": "Плита",
+      "default": "minecraft:stone_brick_slab"
+    },
+    "interior_railing": {
+      "what": "Перила у проёма лестницы",
+      "needs": "Решётка, панель или забор (соединяется с соседями)",
+      "default": "minecraft:oak_fence"
+    },
+    "mural_sun": {
+      "what": "Центральный диск солнца на настенной росписи",
+      "needs": "Полный блок яркого жёлтого цвета",
+      "default": "minecraft:yellow_concrete"
+    },
+    "mural_ray": {
+      "what": "Лучики и контур солнца на настенной росписи",
+      "needs": "Полный блок контрастного оранжевого цвета",
+      "default": "minecraft:orange_concrete"
+    },
+    "mural_dark": {
+      "what": "Роспись: чёрные глаза, рот и контуры",
+      "needs": "Полный блок",
+      "default": "minecraft:black_concrete"
+    },
+    "mural_creeper": {
+      "what": "Роспись: основная зелёная часть головы крипера",
+      "needs": "Полный блок",
+      "default": "minecraft:lime_concrete"
+    },
+    "mural_zombie": {
+      "what": "Роспись: основная зелёная часть лица зомби",
+      "needs": "Полный блок",
+      "default": "minecraft:green_concrete"
+    },
+    "mural_blue": {
+      "what": "Роспись: синяя плитка панно",
+      "needs": "Полный блок",
+      "default": "minecraft:blue_concrete"
+    },
+    "mural_red": {
+      "what": "Роспись: красный",
+      "needs": "Полный блок",
+      "default": "minecraft:red_concrete"
+    },
+    "mural_pink": {
+      "what": "Роспись: розовый",
+      "needs": "Полный блок",
+      "default": "minecraft:pink_concrete"
+    },
+    "mural_purple": {
+      "what": "Роспись: фиолетовый",
+      "needs": "Полный блок",
+      "default": "minecraft:purple_concrete"
+    },
+    "mural_brown": {
+      "what": "Роспись: коричневый",
+      "needs": "Полный блок",
+      "default": "minecraft:brown_concrete"
+    },
+    "mural_white": {
+      "what": "Роспись: белый",
+      "needs": "Полный блок",
+      "default": "minecraft:white_concrete"
+    },
+    "mural_cyan": {
+      "what": "Роспись: бирюзовый",
+      "needs": "Полный блок",
+      "default": "minecraft:cyan_concrete"
+    },
+    "mural_gray": {
+      "what": "Роспись: тёмно-серый",
+      "needs": "Полный блок",
+      "default": "minecraft:gray_concrete"
+    },
+    "mural_lblue": {
+      "what": "Роспись: голубой",
+      "needs": "Полный блок",
+      "default": "minecraft:light_blue_concrete"
+    },
+    "yard_grass": {
+      "what": "Двор: трава — основание газона",
+      "needs": "Полный блок",
+      "default": "minecraft:grass_block"
+    },
+    "yard_leaves": {
+      "what": "Двор: листва — кусты, живая изгородь, кроны деревьев",
+      "needs": "Полный блок",
+      "default": "minecraft:oak_leaves"
+    },
+    "yard_moss": {
+      "what": "Двор: мох — части крон и плети под консолями",
+      "needs": "Полный блок",
+      "default": "minecraft:moss_block"
+    },
+    "yard_log": {
+      "what": "Двор: брёвна — стволы деревьев",
+      "needs": "Полный блок",
+      "default": "minecraft:oak_log"
+    },
+    "yard_fence": {
+      "what": "Двор: заборчик — тонкие стволы и ограды",
+      "needs": "Забор или решётка",
+      "default": "minecraft:oak_fence"
+    },
+    "window_pane": {
+      "what": "Стеклянные панели входных групп (тонкие, соединяются с соседями)",
+      "needs": "Панель или решётка",
+      "default": "minecraft:glass_pane"
+    },
+    "wall_post": {
+      "what": "Тонкие столбы входных групп (стена из блоков)",
+      "needs": "Стена (забор или решётка)",
+      "default": "minecraft:stone_brick_wall"
+    },
+    "porch_stairs": {
+      "what": "Ступени каменного крыльца (по умолчанию из того же материала, что фундамент)",
+      "needs": "Ступени",
+      "default": "minecraft:stone_brick_stairs"
+    },
+    "modern_stairs": {
+      "what": "Ступени современной входной группы (по умолчанию из того же материала, что основная облицовка)",
+      "needs": "Ступени",
+      "default": "minecraft:quartz_stairs"
+    },
+    "brick_wall": {
+      "what": "Кирпичные вставки стен кирпичного дома: часть стены другим видом кирпича (по умолчанию подбирается под основную облицовку)",
+      "needs": "Полный блок",
+      "default": "minecraft:bricks"
+    },
+    "stair_snow": {
+      "what": "Лестница: рыхлый снег под ковром в центре винтовой лестницы (только на первом этаже)",
+      "needs": "Полный блок",
+      "default": "minecraft:powder_snow"
+    },
+    "stair_carpet": {
+      "what": "Лестница: ковёр над рыхлым снегом (только на первом этаже)",
+      "needs": "Полный блок",
+      "default": "minecraft:white_carpet"
+    },
+    "ladder": {
+      "what": "Лестница: вертикальная скоба в маленьком доме, где марш не помещается",
+      "needs": "Скоба (ladder)",
+      "default": "minecraft:ladder"
+    },
+    "awning": {
+      "what": "Комплексы: полосатые навесы магазинов, кафе и прилавков, первая полоса",
+      "needs": "Полный блок",
+      "default": "minecraft:red_wool"
+    },
+    "awning_alt": {
+      "what": "Комплексы: полосатые навесы, вторая полоса",
+      "needs": "Полный блок",
+      "default": "minecraft:white_wool"
+    },
+    "water": {
+      "what": "Комплексы: вода фонтанов, прудов и бассейнов",
+      "needs": "Любой блок",
+      "default": "minecraft:water"
+    },
+    "lamp": {
+      "what": "Комплексы: фонарь на столбе",
+      "needs": "Любой блок",
+      "default": "minecraft:lantern"
+    },
+    "path": {
+      "what": "Комплексы: садовые дорожки",
+      "needs": "Любой блок",
+      "default": "minecraft:dirt_path"
+    },
+    "plant": {
+      "what": "Комплексы: цветы клумб",
+      "needs": "Любой блок",
+      "default": "minecraft:poppy (если не задано — смесь цветов: мак, одуванчик, василёк, ромашка, лук, хаустония, тюльпан)"
+    },
+    "gate_panel": {
+      "what": "Комплексы: ворота гаражей, складов и пожарных частей",
+      "needs": "Люк",
+      "default": "minecraft:iron_trapdoor"
+    },
+    "bench_button": {
+      "what": "Лавочки: кнопки на сиденье",
+      "needs": "Блок с направлением (кнопка)",
+      "default": "кнопка из дерева входной двери (minecraft:oak_button, если подобрать нельзя)"
+    },
+    "cushion": {
+      "what": "Лавочки: подушки на сиденье — ставятся сущностями-подушками (minecraft:cushion), у каждой лавочки свой цвет; блок не используется",
+      "needs": "Любой блок",
+      "default": "minecraft:red_carpet"
+    },
+    "campfire_seat": {
+      "what": "Лавочки: костёр-сиденье (ставится потушенным)",
+      "needs": "Блок с направлением",
+      "default": "minecraft:campfire"
+    },
+    "bed": {
+      "what": "Интерьер: кровати в палатах больницы",
+      "needs": "Кровать",
+      "default": "minecraft:white_bed"
+    },
+    "furniture": {
+      "what": "Интерьер квартир: мебель по образцам комнат игрока — ставится в точных состояниях образца, палитра не меняет",
+      "needs": "Полный блок",
+      "default": "minecraft:oak_planks"
+    },
+    "interior_door": {
+      "what": "Интерьер квартир: межкомнатные двери и двери из подъезда в квартиры",
+      "needs": "Дверь",
+      "default": "та же дверь, что входная"
+    },
+    "chair": {
+      "what": "Интерьер квартир: стулья и диваны",
+      "needs": "Ступени",
+      "default": "ступени из дерева входной двери"
+    },
+    "table": {
+      "what": "Интерьер квартир: столы, тумбочки, подставки",
+      "needs": "Плита",
+      "default": "плита из дерева входной двери"
+    },
+    "cabinet": {
+      "what": "Интерьер квартир: шкафы, полки, буфеты",
+      "needs": "Блок с направлением (полка)",
+      "default": "полка из дерева входной двери"
+    },
+    "tv": {
+      "what": "Интерьер квартир: телевизор",
+      "needs": "Полный блок",
+      "default": "minecraft:black_concrete"
+    },
+    "toy": {
+      "what": "Интерьер квартир: игрушки в детских",
+      "needs": "Полный блок",
+      "default": "minecraft:red_wool (если не задано — шерсть разных цветов)"
+    },
+    "bookshelf": {
+      "what": "Интерьер квартир: книжные полки",
+      "needs": "Полный блок",
+      "default": "minecraft:bookshelf"
+    },
+    "stove": {
+      "what": "Интерьер квартир: плита",
+      "needs": "Блок с направлением",
+      "default": "minecraft:smoker"
+    },
+    "sink": {
+      "what": "Интерьер квартир: мойка и ванна",
+      "needs": "Любой блок",
+      "default": "minecraft:water_cauldron"
+    },
+    "appliance": {
+      "what": "Интерьер квартир: холодильник и стиральная машина",
+      "needs": "Полный блок",
+      "default": "minecraft:iron_block"
+    },
+    "rug": {
+      "what": "Интерьер квартир: ковры",
+      "needs": "Любой блок",
+      "default": "minecraft:red_carpet (если не задано — у каждой квартиры свой цвет)"
+    },
+    "pot_plant": {
+      "what": "Интерьер квартир: цветы в горшках",
+      "needs": "Любой блок",
+      "default": "minecraft:potted_azalea_bush"
+    },
+    "counter": {
+      "what": "Интерьер квартир: кухонная столешница",
+      "needs": "Полный блок",
+      "default": "minecraft:smooth_quartz"
+    },
+    "terrain_fill": {
+      "what": "Подсыпка под газоном и дорожками, когда участок ставится над низиной (посадка на рельеф)",
+      "needs": "Полный блок",
+      "default": "minecraft:dirt"
+    },
+    "trash_bin": {
+      "what": "Урна у лавочки",
+      "needs": "Любой блок",
+      "default": "minecraft:cauldron"
+    },
+    "insulator": {
+      "what": "Изоляторы трансформаторов и подстанций",
+      "needs": "Любой блок",
+      "default": "minecraft:lightning_rod"
+    },
+    "tree_trunk": {
+      "what": "Деревья: стволы и ветви (блок берётся из образца дерева, палитра его не меняет)",
+      "needs": "Полный блок",
+      "default": "minecraft:oak_log"
+    },
+    "tree_crown": {
+      "what": "Деревья: кроны (блок берётся из образца дерева, палитра его не меняет)",
+      "needs": "Полный блок",
+      "default": "minecraft:oak_leaves"
+    }
+  },
+  "palettes": [
+    {
+      "id": "my_palette",
+      "name": "Моя палитра",
+      "materials": {
+        "foundation": "namespace:block_id",
+        "structure": "namespace:block_id",
+        "facade_primary": "namespace:block_id",
+        "facade_secondary": "namespace:block_id",
+        "floor": "namespace:block_id",
+        "window": "namespace:block_id",
+        "door": "namespace:block_id",
+        "stairs": "namespace:block_id",
+        "roof_stairs": "namespace:block_id",
+        "roof_block": "namespace:block_id",
+        "roof_trim": "namespace:block_id",
+        "balcony_floor": "namespace:block_id",
+        "balcony_railing": "namespace:block_id",
+        "balcony_door": "namespace:block_id",
+        "ac_unit": "namespace:block_id",
+        "ac_vent": "namespace:block_id",
+        "sill": "namespace:block_id",
+        "interior_railing": "namespace:block_id",
+        "mural_sun": "minecraft:yellow_concrete",
+        "mural_ray": "minecraft:orange_concrete"
+      },
+      "variants": {
+        "facade_primary": [
+          {
+            "block": "minecraft:white_concrete",
+            "weight": 12
+          },
+          {
+            "block": "minecraft:quartz_block",
+            "weight": 1
+          }
+        ]
+      }
+    }
+  ]
+}
