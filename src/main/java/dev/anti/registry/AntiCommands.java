@@ -2,8 +2,8 @@ package dev.anti.registry;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
@@ -52,6 +52,7 @@ import dev.anti.materials.WoodenPalette;
 import dev.anti.menu.MenuLabels;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerLevel;
@@ -100,44 +101,44 @@ public final class AntiCommands {
                 .then(Commands.literal("export").then(params(ctx -> run(ctx, Mode.EXPORT))))
                 .then(Commands.literal("cancel").executes(AntiCommands::cancel))
                 .then(Commands.literal("undo").executes(AntiCommands::undo))
-                .then(Commands.literal("house").then(Commands.argument("x", IntegerArgumentType.integer())
-                        .then(Commands.argument("y", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
+                .then(Commands.literal("house").then(Commands.argument("x", IntegerArgument.integer())
+                        .then(Commands.argument("y", IntegerArgument.integer()).then(Commands.argument("z", IntegerArgument.integer())
                                 .executes(AntiCommands::house)))))
-                .then(Commands.literal("demolish").then(Commands.argument("x", IntegerArgumentType.integer())
-                        .then(Commands.argument("y", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
+                .then(Commands.literal("demolish").then(Commands.argument("x", IntegerArgument.integer())
+                        .then(Commands.argument("y", IntegerArgument.integer()).then(Commands.argument("z", IntegerArgument.integer())
                                 .executes(AntiCommands::demolish)))))
-                .then(Commands.literal("stretch").then(Commands.argument("args", StringArgumentType.greedyString())
-                        .executes(ctx -> StretchCommand.run(ctx.getSource(), StringArgumentType.getString(ctx, "args")))))
+                .then(Commands.literal("stretch").then(Commands.argument("args", StringArgument.greedyString())
+                        .executes(ctx -> StretchCommand.run(ctx.getSource(), StringArgument.getString(ctx, "args")))))
                 .then(Commands.literal("palettes")
                         .executes(ctx -> palettes(ctx, false))
                         .then(Commands.literal("reload").executes(ctx -> palettes(ctx, true))))
                 .then(Commands.literal("palette")
                         .executes(ctx -> currentPalette(ctx))
-                        .then(Commands.argument("id", StringArgumentType.word())
-                                .suggests((ctx, builder) -> SuggestionContext.suggest(paletteIds(), builder))
-                                .executes(ctx -> setPalette(ctx, StringArgumentType.getString(ctx, "id")))))
+                        .then(Commands.argument("id", StringArgument.word())
+                                .suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggest(paletteIds(), builder)))
+                                .executes(ctx -> setPalette(ctx, StringArgument.getString(ctx, "id")))))
                 .then(Commands.literal("engine")
                         .executes(ctx -> engine(ctx, null))
-                        .then(Commands.argument("id", StringArgumentType.word())
-                                .suggests((ctx, builder) -> SuggestionContext.suggest(engineIds(), builder))
-                                .executes(ctx -> engine(ctx, StringArgumentType.getString(ctx, "id")))))
+                        .then(Commands.argument("id", StringArgument.word())
+                                .suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggest(engineIds(), builder)))
+                                .executes(ctx -> engine(ctx, StringArgument.getString(ctx, "id")))))
                 .then(Commands.literal("repaint")
                         .executes(ctx -> repaint(ctx, null))
                         // greedyString: список палитр секций пишется через запятую («brick,sand,graphite»)
-                        .then(Commands.argument("id", StringArgumentType.greedyString())
-                                .suggests((ctx, builder) -> SuggestionContext.suggest(paletteIds(), builder))
-                                .executes(ctx -> repaint(ctx, StringArgumentType.getString(ctx, "id"))))));
+                        .then(Commands.argument("id", StringArgument.greedyString())
+                                .suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggest(paletteIds(), builder)))
+                                .executes(ctx -> repaint(ctx, StringArgument.getString(ctx, "id"))))));
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> params(Command<CommandSourceStack> run) {
-        return Commands.argument("type", StringArgumentType.word())
-                .suggests((ctx, builder) -> SuggestionContext.suggest(TYPES.keySet(), builder))
-                .then(Commands.argument("width", IntegerArgumentType.integer(1, 512))
-                        .then(Commands.argument("depth", IntegerArgumentType.integer(1, 512))
-                                .then(Commands.argument("floors", IntegerArgumentType.integer(1, 200))
+        return Commands.argument("type", StringArgument.word())
+                .suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> SuggestionContext.suggest(TYPES.keySet(), builder)))
+                .then(Commands.argument("width", IntegerArgument.integer(1, 512))
+                        .then(Commands.argument("depth", IntegerArgument.integer(1, 512))
+                                .then(Commands.argument("floors", IntegerArgument.integer(1, 200))
                                         .executes(run)
-                                        .then(Commands.argument("args", StringArgumentType.greedyString())
-                                                .suggests((ctx, builder) -> {
+                                        .then(Commands.argument("args", StringArgument.greedyString())
+                                                .suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> {
                                                     OptionCompletion.Result r =
                                                             OptionCompletion.suggest(builder.getRemaining(), paletteIds());
                                                     SuggestionsBuilder shifted = builder.createOffset(builder.getStart() + r.replaceFrom());
@@ -145,7 +146,7 @@ public final class AntiCommands {
                                                         shifted.suggest(item);
                                                     }
                                                     return shifted.buildFuture();
-                                                })
+                                                }))
                                                 .executes(run)))));
     }
 
@@ -219,7 +220,7 @@ public final class AntiCommands {
 
     private static String optionalArgs(CommandContext<CommandSourceStack> ctx) {
         try {
-            return StringArgumentType.getString(ctx, "args");
+            return StringArgument.getString(ctx, "args");
         } catch (IllegalArgumentException e) {
             return null; // хвост команды не указан
         }
@@ -468,8 +469,8 @@ public final class AntiCommands {
     private static BuiltHouses.Entry houseEntry(ServerLevel level, String typeName, BuildingType type,
                                                 CommandContext<CommandSourceStack> ctx, BuildArgs args, BuildingSpec spec,
                                                 String paletteIds, Placement placement, List<BlockOp> ops) {
-        BuildRequest request = new BuildRequest(typeName, type, IntegerArgumentType.getInteger(ctx, "width"),
-                IntegerArgumentType.getInteger(ctx, "depth"), IntegerArgumentType.getInteger(ctx, "floors"), args.options())
+        BuildRequest request = new BuildRequest(typeName, type, IntegerArgument.getInteger(ctx, "width"),
+                IntegerArgument.getInteger(ctx, "depth"), IntegerArgument.getInteger(ctx, "floors"), args.options())
                 .withOption("seed", spec.seedCode());
         if (!request.hasOption("palette")) {
             request = request.withOption("palette", paletteIds);
@@ -498,7 +499,7 @@ public final class AntiCommands {
         if (player == null) {
             return 0;
         }
-        Pos p = new Pos(IntegerArgumentType.getInteger(ctx, "x"), IntegerArgumentType.getInteger(ctx, "y"), IntegerArgumentType.getInteger(ctx, "z"));
+        Pos p = new Pos(IntegerArgument.getInteger(ctx, "x"), IntegerArgument.getInteger(ctx, "y"), IntegerArgument.getInteger(ctx, "z"));
         Optional<BuiltHouses.Entry> found = BuiltHouses.at(src.getLevel().dimension().identifier().toString(), p);
         if (found.isEmpty()) {
             src.sendFailure(Component.literal("Здесь нет постройки из реестра")
@@ -522,7 +523,7 @@ public final class AntiCommands {
         if (player == null) {
             return 0;
         }
-        Pos p = new Pos(IntegerArgumentType.getInteger(ctx, "x"), IntegerArgumentType.getInteger(ctx, "y"), IntegerArgumentType.getInteger(ctx, "z"));
+        Pos p = new Pos(IntegerArgument.getInteger(ctx, "x"), IntegerArgument.getInteger(ctx, "y"), IntegerArgument.getInteger(ctx, "z"));
         Optional<BuiltHouses.Entry> found = BuiltHouses.at(ctx.getSource().getLevel().dimension().identifier().toString(), p);
         HouseInfoPayload.send(player, found.map(HouseInfoPayload::of).orElse(HouseInfoPayload.none(p)));
         return 1;
@@ -533,7 +534,7 @@ public final class AntiCommands {
 
     private static int run(CommandContext<CommandSourceStack> ctx, Mode mode) {
         CommandSourceStack src = ctx.getSource();
-        String typeName = StringArgumentType.getString(ctx, "type").toLowerCase();
+        String typeName = StringArgument.getString(ctx, "type").toLowerCase();
         BuildingType type = TYPES.get(typeName);
         if (type == null) {
             src.sendFailure(Component.literal("Неизвестный тип «" + typeName + "»")
@@ -589,9 +590,9 @@ public final class AntiCommands {
         String defaultPalette = owner == null ? PlayerPalettes.FALLBACK : PlayerPalettes.get(owner.getUUID());
 
         BuildingSpec withSize = BuildingSpec.defaultsFor(type).toBuilder()
-                .width(IntegerArgumentType.getInteger(ctx, "width"))
-                .depth(IntegerArgumentType.getInteger(ctx, "depth"))
-                .floors(IntegerArgumentType.getInteger(ctx, "floors"))
+                .width(IntegerArgument.getInteger(ctx, "width"))
+                .depth(IntegerArgument.getInteger(ctx, "depth"))
+                .floors(IntegerArgument.getInteger(ctx, "floors"))
                 .seed(seed)
                 .paletteId(defaultPalette)
                 .build();
