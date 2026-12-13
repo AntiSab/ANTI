@@ -10,7 +10,7 @@ import dev.anti.core.Facing;
 import dev.anti.core.Pos;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.network.chat.Component;
@@ -293,7 +293,7 @@ final class Holograms {
     }
 
     /** Рисует все схемы (полупрозрачные грани и контур) и при привязке — сетку чанков под активной. */
-    static void render(LevelRenderContext ctx) {
+    static void render(LevelSubmitContext ctx) {
         if (ALL.isEmpty()) {
             return;
         }
@@ -325,7 +325,7 @@ final class Holograms {
     }
 
     /** Сетка схемы: заливка граней и контур; ею же редактор F8 показывает дом, каким он станет. */
-    static void drawMesh(LevelRenderContext ctx, Vec3 cam, HologramMesh mesh, int face, int line) {
+    static void drawMesh(LevelSubmitContext ctx, Vec3 cam, HologramMesh mesh, int face, int line) {
         PoseStack poses = ctx.poseStack();
         poses.pushPose();
         poses.translate(mesh.base.x() - cam.x, mesh.base.y() - cam.y, mesh.base.z() - cam.z);

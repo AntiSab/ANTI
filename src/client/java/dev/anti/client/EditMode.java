@@ -18,8 +18,7 @@ import dev.anti.core.SeedCode;
 import dev.anti.net.HouseInfoPayload;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
-import net.minecraft.client.DeltaTracker;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -1053,7 +1052,7 @@ final class EditMode {
     }
 
     /** Рамка дома, часть, превью перестройки (голограмма), стрелки и знаки перекрёстка. */
-    static void render(LevelRenderContext ctx) {
+    static void render(LevelSubmitContext ctx) {
         if (!on || kind == Kind.NONE) {
             return;
         }
@@ -1089,7 +1088,7 @@ final class EditMode {
     }
 
     /** Золотой «+» или «−» (брус поперёк дороги и у «+» вертикальный) или кубик с точками. */
-    private static void glyph(LevelRenderContext ctx, Vec3 cam, Sign s, int color) {
+    private static void glyph(LevelSubmitContext ctx, Vec3 cam, Sign s, int color) {
         Vec3 c = s.center();
         if (s.what() == '?') {
             double r = 1.1;
@@ -1121,7 +1120,7 @@ final class EditMode {
         }
     }
 
-    private static void solid(LevelRenderContext ctx, Vec3 cam, double x0, double y0, double z0, double x1, double y1, double z1, int color) {
+    private static void solid(LevelSubmitContext ctx, Vec3 cam, double x0, double y0, double z0, double x1, double y1, double z1, int color) {
         PoseStack poses = ctx.poseStack();
         poses.pushPose();
         poses.translate(x0 - cam.x, y0 - cam.y, z0 - cam.z);
@@ -1133,7 +1132,7 @@ final class EditMode {
     }
 
     /** Стрелка: древко линией и головка кубом; shift — насколько её утянули. */
-    private static void arrow(LevelRenderContext ctx, Vec3 cam, Handle h, double shift, int color) {
+    private static void arrow(LevelSubmitContext ctx, Vec3 cam, Handle h, double shift, int color) {
         Vec3 a = h.base();
         Vec3 c = h.head(shift);
         PoseStack poses = ctx.poseStack();
@@ -1155,7 +1154,7 @@ final class EditMode {
     }
 
     /** Коробка от min до max включительно, чуть шире блоков (pad), чтобы не сливалась с ними. */
-    private static void box(LevelRenderContext ctx, Vec3 cam, Pos min, Pos max, int face, int line, float pad) {
+    private static void box(LevelSubmitContext ctx, Vec3 cam, Pos min, Pos max, int face, int line, float pad) {
         PoseStack poses = ctx.poseStack();
         poses.pushPose();
         poses.translate(min.x() - pad - cam.x, min.y() - pad - cam.y, min.z() - pad - cam.z);
@@ -1194,7 +1193,7 @@ final class EditMode {
     }
 
     /** Панель инструментов вверху экрана: активный — подсвечен; под ней — клавиши. */
-    static void hud(GuiGraphicsExtractor ctx, DeltaTracker delta) {
+    static void hud(GuiGraphicsExtractor ctx) {
         Minecraft mc = Minecraft.getInstance();
         if (!on || mc.player == null || mc.gui.screen() != null) {
             return;

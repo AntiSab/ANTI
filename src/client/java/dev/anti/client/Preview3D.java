@@ -3,8 +3,10 @@ package dev.anti.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.mojang.blaze3d.platform.NativeImage;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -16,7 +18,10 @@ import net.minecraft.resources.Identifier;
 final class Preview3D {
     private final String name;
     private final Identifier id;
-    private DynamicTexture texture;
+    /** 26.4: вместо DynamicTexture — GPU-текстура, залитая из {@link #pixels}; держим её сами, TextureManager её не освобождает. */
+    private TextureResources texture;
+    /** Пиксели превью на стороне CPU; ими же текстура и перезаливается при каждом обновлении. */
+    private NativeImage pixels;
     private int texW;
     private int texH;
 
@@ -39,27 +44,21 @@ final class Preview3D {
             close(client);
         }
         if (texture == null) {
-            texture = new DynamicTexture(name, w, h, true);
-            client.getTextureManager().register(id, texture);
+            pixels = new NativeImage(w, h, true);
+            texture = TextureResources.from2dImage(() -> name, pixels);
+            client.getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
             texW = w;
             texH = h;
-        }
-        NativeImage image = texture.getPixels();
-        // close() освобождает и NativeImage, и GPU-текстуру; и запись пикселей (NativeImage#checkedHandle),
-        // и upload() на уничтоженной текстуре в 26.3 бросают IllegalStateException (в 1.21.1 upload() был
-        // тихим warn'ом). Пропускаем кадр: следующий пересоздаст текстуру через hasSize(...)==false.
-        if (image == null || image.isClosed()) {
-            texture = null;
-            return;
         }
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
                 int c = argb[y * w + x];
                 // NativeImage хранит цвет как ABGR
-                image.setPixelABGR(x, y, (c & 0xFF00FF00) | ((c >> 16) & 0xFF) | ((c & 0xFF) << 16));
+                pixels.setPixelABGR(x, y, (c & 0xFF00FF00) | ((c >> 16) & 0xFF) | ((c & 0xFF) << 16));
             }
         }
-        texture.upload();
+        // 26.4: вместо DynamicTexture#upload() пиксели заливают в ту же GPU-текстуру; размер тот же, пересоздания не нужно
+        pixels.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), texture.texture());
     }
 
     boolean ready() {
@@ -68,14 +67,19 @@ final class Preview3D {
 
     void draw(GuiGraphicsExtractor ctx, int x, int y, int drawW, int drawH) {
         if (texture != null) {
-            ctx.blit(RenderPipelines.GUI_TEXTURED, id, x, y, 0f, 0f, drawW, drawH, texW, texH, texW, texH);
+            ctx.blit(GuiPipeline.TEXTURED, id, x, y, 0f, 0f, drawW, drawH, texW, texH, texW, texH);
         }
     }
 
     void close(Minecraft client) {
         if (texture != null) {
             client.getTextureManager().release(id);
+            texture.close();
             texture = null;
+        }
+        if (pixels != null) {
+            pixels.close();
+            pixels = null;
         }
     }
 }

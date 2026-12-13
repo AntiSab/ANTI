@@ -90,7 +90,7 @@ final class SaveHouseScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor ctx) {
         Theme.background(ctx, width, height);
         if (thumbnail != null) {
             if (!picture.ready()) {
@@ -100,7 +100,7 @@ final class SaveHouseScreen extends Screen {
             int h = HouseLibrary.THUMB_H * 3 / 4;
             picture.draw(ctx, width / 2 - w / 2, height / 2 - 30 - h, w, h);
         }
-        super.extractRenderState(ctx, mouseX, mouseY, delta);
+        super.extractRenderState(ctx);
         Component title = Lang.lit("Название дома в библиотеке");
         ctx.text(font, title, width / 2 - font.width(title) / 2, height / 2 + 16, Theme.TEXT, false);
         if (!status.getString().isEmpty()) {

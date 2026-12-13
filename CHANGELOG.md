@@ -1,0 +1,8 @@
+# Изменения ANTI Free
+
+## 1.0.0+26.4
+
+- Основа — открытый AntiSab/ANTI, коммит `9b396d63a14e9c4652571dce6dacea52707b34ca` для Minecraft 26.3.
+- Из сравнения ANTIs `Axalotl-26.3` и `Axalotl-26.4` перенесена совместимость GUI, текстур предпросмотра, HUD, голограмм и команд с Minecraft 26.4.
+- Обновлены Fabric API, Loom и WorldEdit API для сборки под 26.4.
+- Функции PRO не переносились. Генератор города отсутствует, поэтому изменение `CityChunkGenerator.buildTerrain` из Axalotl не требуется.

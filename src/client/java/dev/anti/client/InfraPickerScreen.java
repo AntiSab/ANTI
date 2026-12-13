@@ -89,10 +89,11 @@ final class InfraPickerScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor ctx) {
+        int mouseX = ctx.mouseX(), mouseY = ctx.mouseY();
         ctx.fill(0, 0, width, height, 0xD0000000);
         tooltip = null;
-        super.extractRenderState(ctx, mouseX, mouseY, delta);
+        super.extractRenderState(ctx);
         ctx.text(font, dev.anti.lang.Lang.lit(heading + ": двойной клик — выбрать."), 12, 12, 0xFFFFFFFF, false);
         list.render(ctx, font, mouseX, mouseY);
         if (tooltip != null) {

@@ -124,8 +124,8 @@ final class Theme {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-            button(ctx, getX(), getY(), getWidth(), getHeight(), isHoveredOrFocused(), selected, active);
+        protected void extractWidgetRenderState(GuiGraphicsExtractor ctx) {
+            button(ctx, getX(), getY(), getWidth(), getHeight(), isHovered() || isFocused(), selected, active);
             label(ctx, getMessage(), getX(), getY(), getWidth(), getHeight(), textColor(active, selected));
         }
 

@@ -50,7 +50,8 @@ import dev.anti.materials.Palette;
 import dev.anti.materials.SectionPalettes;
 import dev.anti.materials.WoodenPalette;
 import dev.anti.menu.MenuLabels;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerLevel;
@@ -93,7 +94,7 @@ public final class AntiCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("anti")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("check").then(params(ctx -> run(ctx, Mode.CHECK))))
                 .then(Commands.literal("build").then(params(ctx -> run(ctx, Mode.BUILD))))
                 .then(Commands.literal("export").then(params(ctx -> run(ctx, Mode.EXPORT))))
@@ -113,24 +114,24 @@ public final class AntiCommands {
                 .then(Commands.literal("palette")
                         .executes(ctx -> currentPalette(ctx))
                         .then(Commands.argument("id", StringArgumentType.word())
-                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(paletteIds(), builder))
+                                .suggests((ctx, builder) -> SuggestionContext.suggest(paletteIds(), builder))
                                 .executes(ctx -> setPalette(ctx, StringArgumentType.getString(ctx, "id")))))
                 .then(Commands.literal("engine")
                         .executes(ctx -> engine(ctx, null))
                         .then(Commands.argument("id", StringArgumentType.word())
-                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(engineIds(), builder))
+                                .suggests((ctx, builder) -> SuggestionContext.suggest(engineIds(), builder))
                                 .executes(ctx -> engine(ctx, StringArgumentType.getString(ctx, "id")))))
                 .then(Commands.literal("repaint")
                         .executes(ctx -> repaint(ctx, null))
                         // greedyString: список палитр секций пишется через запятую («brick,sand,graphite»)
                         .then(Commands.argument("id", StringArgumentType.greedyString())
-                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(paletteIds(), builder))
+                                .suggests((ctx, builder) -> SuggestionContext.suggest(paletteIds(), builder))
                                 .executes(ctx -> repaint(ctx, StringArgumentType.getString(ctx, "id"))))));
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> params(Command<CommandSourceStack> run) {
         return Commands.argument("type", StringArgumentType.word())
-                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(TYPES.keySet(), builder))
+                .suggests((ctx, builder) -> SuggestionContext.suggest(TYPES.keySet(), builder))
                 .then(Commands.argument("width", IntegerArgumentType.integer(1, 512))
                         .then(Commands.argument("depth", IntegerArgumentType.integer(1, 512))
                                 .then(Commands.argument("floors", IntegerArgumentType.integer(1, 200))

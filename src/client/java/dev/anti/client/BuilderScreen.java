@@ -413,7 +413,7 @@ public final class BuilderScreen extends Screen {
     private void place(AbstractWidget w, int y) {
         int sy = CONTENT_TOP + y - scroll;
         w.setY(sy);
-        w.visible = sy >= CONTENT_TOP && sy + w.getHeight() <= contentBottom();
+        w.setVisible(sy >= CONTENT_TOP && sy + w.getHeight() <= contentBottom());
         addRenderableWidget(w);
     }
 
@@ -1224,15 +1224,14 @@ public final class BuilderScreen extends Screen {
 
     // ---------- отрисовка ----------
 
-    /** {@code delta} в 26.3 — не остаток тика, а интервал кадра в тиках ({@code Gui.java:177} ->
-     * {@code DeltaTracker#getGameTimeDeltaTicks()}); для интерполяций нужен другой метод
-     * ({@code getGameTimeDeltaPartialTick}), поэтому delta здесь не используется. */
+    /** В 26.4 координаты курсора доступны через экстрактор; дельта кадра здесь не используется. */
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor ctx) {
+        int mouseX = ctx.mouseX(), mouseY = ctx.mouseY();
         collectPlan();
         Theme.background(ctx, width, height);
         Theme.panel(ctx, 4, 2, PANEL_W + 16, height - 2);
-        super.extractRenderState(ctx, mouseX, mouseY, delta);
+        super.extractRenderState(ctx);
         drawPanelDecor(ctx);
         draw3d(ctx);
         if (radial != null) {
@@ -1407,11 +1406,11 @@ public final class BuilderScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor ctx) {
             int box = Math.min(getHeight(), 14);
             int bx = getX();
             int by = getY() + (getHeight() - box) / 2;
-            int border = isHoveredOrFocused() ? Theme.ACCENT_LIGHT : 0xFF6A4AB0;
+            int border = isHighlighted() ? Theme.ACCENT_LIGHT : 0xFF6A4AB0;
             ctx.fill(bx, by, bx + box, by + box, border);
             ctx.fill(bx + 1, by + 1, bx + box - 1, by + box - 1, checked ? 0xFF3A2270 : 0xFF140B26);
             if (checked) {
@@ -1454,9 +1453,9 @@ public final class BuilderScreen extends Screen {
 
         /** Ползунок темы: дорожка как кнопка, заполненная часть — фиолетовая, ручка — светлая полоска. */
         @Override
-        public void extractWidgetRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+        public void extractWidgetRenderState(GuiGraphicsExtractor ctx) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            Theme.button(ctx, x, y, w, h, isHoveredOrFocused(), false, active);
+            Theme.button(ctx, x, y, w, h, isHighlighted(), false, active);
             int fill = x + 1 + (int) Math.round(value * (w - 2));
             ctx.fillGradient(x + 1, y + 1, fill, y + h - 1, 0xC07B4FD0, 0xC05A35A8);
             int hx = Math.max(x + 1, Math.min(x + w - 5, fill - 2));

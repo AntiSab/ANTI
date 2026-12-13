@@ -174,9 +174,10 @@ final class LibraryScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor ctx) {
+        int mouseX = ctx.mouseX(), mouseY = ctx.mouseY();
         Theme.background(ctx, width, height);
-        super.extractRenderState(ctx, mouseX, mouseY, delta);
+        super.extractRenderState(ctx);
         ctx.text(font, Lang.lit("Библиотека домов — двойной клик по плитке загружает дом в меню."), 12, 13, Theme.TEXT, false);
         ctx.text(font, Lang.lit("Файлы лежат в config/anti/presets, их можно пересылать."), 12, 26, Theme.TEXT_DIM, false);
         if (houses.isEmpty()) {

@@ -261,9 +261,10 @@ final class PaletteEditorScreen extends Screen {
     // ---------- отрисовка и ввод ----------
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor ctx) {
+        int mouseX = ctx.mouseX(), mouseY = ctx.mouseY();
         ctx.fill(0, 0, width, height, 0xD0000000);
-        super.extractRenderState(ctx, mouseX, mouseY, delta);
+        super.extractRenderState(ctx);
         ctx.text(font, dev.anti.lang.Lang.lit("ID"), 10, 12, 0xFFFFFFFF, false);
         ctx.text(font, dev.anti.lang.Lang.lit("Имя"), 142, 12, 0xFFFFFFFF, false);
         int rx = 10 + 190 + 8;

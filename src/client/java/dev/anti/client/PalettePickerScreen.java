@@ -306,10 +306,11 @@ final class PalettePickerScreen extends Screen {
     // ---------------------------------------------------------------- отрисовка и мышь
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor ctx) {
+        int mouseX = ctx.mouseX(), mouseY = ctx.mouseY();
         Theme.background(ctx, width, height);
         tooltip = null;
-        super.extractRenderState(ctx, mouseX, mouseY, delta);
+        super.extractRenderState(ctx);
         ctx.text(font, dev.anti.lang.Lang.lit("Палитра — из каких блоков будет дом. Двойной клик — выбрать."), 12, 13, Theme.TEXT, false);
         if (tiles) {
             drawTiles(ctx, mouseX, mouseY);
