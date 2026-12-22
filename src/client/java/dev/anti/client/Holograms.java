@@ -10,7 +10,7 @@ import dev.anti.core.Facing;
 import dev.anti.core.Pos;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.network.chat.Component;
@@ -190,7 +190,7 @@ final class Holograms {
         if (active() != null) {
             hint(mc, text);
         } else {
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit(text));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit(text), true);
         }
     }
 
@@ -214,7 +214,7 @@ final class Holograms {
         if (h != null) {
             hint(mc, chunkSnap ? "Привязка к чанкам включена" : "Привязка к чанкам выключена");
         } else {
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit(chunkSnap ? "Привязка к чанкам включена" : "Привязка к чанкам выключена"));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit(chunkSnap ? "Привязка к чанкам включена" : "Привязка к чанкам выключена"), true);
         }
     }
 
@@ -245,14 +245,14 @@ final class Holograms {
         boolean all = shift;
         if (all) {
             clear();
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Все схемы убраны"));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Все схемы убраны"), true);
             return;
         }
         removeActive();
         if (active() != null) {
             hint(mc, "Схема убрана");
         } else {
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Схема убрана"));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Схема убрана"), true);
         }
     }
 
@@ -279,7 +279,7 @@ final class Holograms {
         String where = which + what + ", вход " + t.x() + " " + t.y() + " " + t.z() + (chunkSnap ? ", по чанкам" : "")
                 + (detail != HologramDetail.FULL ? ", " + detail.label : "");
         String keys = "стрелки, PgUp/PgDn, R — повернуть, N — следующая, G — чанки, B — детализация, Enter (Shift — все), Delete";
-        mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit((head != null ? head + ": " : "") + where + ". " + keys));
+        mc.player.displayClientMessage(dev.anti.lang.Lang.lit((head != null ? head + ": " : "") + where + ". " + keys), true);
     }
 
     /** Что это за часть: дом, дорога или перекрёсток. */
@@ -293,12 +293,12 @@ final class Holograms {
     }
 
     /** Рисует все схемы (полупрозрачные грани и контур) и при привязке — сетку чанков под активной. */
-    static void render(LevelRenderContext ctx) {
+    static void render(WorldRenderContext ctx) {
         if (ALL.isEmpty()) {
             return;
         }
-        Vec3 cam = ctx.levelState().cameraRenderState.pos;
-        PoseStack poses = ctx.poseStack();
+        Vec3 cam = ctx.worldState().cameraRenderState.pos;
+        PoseStack poses = ctx.matrices();
         Hologram current = active();
         HologramDetail detail = HologramDetail.current();
         for (Hologram h : ALL) {
@@ -318,21 +318,21 @@ final class Holograms {
             ChunkGrid grid = ChunkGrid.around(current);
             poses.pushPose();
             poses.translate(grid.x0() - cam.x, grid.y() + 0.02 - cam.y, grid.z0() - cam.z); // чуть над землёй, чтобы не мерцала
-            ctx.submitNodeCollector().submitCustomGeometry(poses, RenderTypes.linesTranslucent(),
+            WorldGeometry.draw(ctx, poses, RenderTypes.linesTranslucent(),
                     (pose, out) -> lines(grid.lines(), GRID_COLOR, GRID_WIDTH, pose, out));
             poses.popPose();
         }
     }
 
     /** Сетка схемы: заливка граней и контур; ею же редактор F8 показывает дом, каким он станет. */
-    static void drawMesh(LevelRenderContext ctx, Vec3 cam, HologramMesh mesh, int face, int line) {
-        PoseStack poses = ctx.poseStack();
+    static void drawMesh(WorldRenderContext ctx, Vec3 cam, HologramMesh mesh, int face, int line) {
+        PoseStack poses = ctx.matrices();
         poses.pushPose();
         poses.translate(mesh.base.x() - cam.x, mesh.base.y() - cam.y, mesh.base.z() - cam.z);
         if (mesh.faces.length > 0) {
-            ctx.submitNodeCollector().submitCustomGeometry(poses, RenderTypes.debugQuads(), (pose, out) -> faces(mesh, face, pose, out));
+            WorldGeometry.draw(ctx, poses, RenderTypes.debugQuads(), (pose, out) -> faces(mesh, face, pose, out));
         }
-        ctx.submitNodeCollector().submitCustomGeometry(poses, RenderTypes.linesTranslucent(),
+        WorldGeometry.draw(ctx, poses, RenderTypes.linesTranslucent(),
                 (pose, out) -> lines(mesh.lines, line, LINE_WIDTH, pose, out));
         poses.popPose();
     }

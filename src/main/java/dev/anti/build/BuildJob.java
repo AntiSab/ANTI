@@ -11,15 +11,9 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.BlockPos;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.decoration.Cushion;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -49,8 +43,6 @@ public final class BuildJob {
     private PlacementWriter writer;
     /** Бюджет тика: ограничение по времени, а не жёсткое число блоков. */
     private final TickBudget budget;
-    /** Подушки лавочек роли CUSHION: сущностям нужны готовые блоки, поэтому они ставятся после доставки. */
-    private final List<BlockOp> cushions = new ArrayList<>();
     private int settleStalled;
     /** Сколько серверных тиков задача ставила блоки: по ней в лог пишется скорость постановки. */
     private int ticks;
@@ -253,19 +245,6 @@ public final class BuildJob {
         return new LastBuild(world, ops, placed, original, seed, paletteId, List.copyOf(entities), false, house, null);
     }
 
-    /** Цвета подушек лавочек: у каждой лавочки свой (по ключу лавочки). */
-    private static final DyeColor[] CUSHION_COLORS = {DyeColor.WHITE, DyeColor.RED, DyeColor.BLUE, DyeColor.GREEN, DyeColor.YELLOW,
-            DyeColor.ORANGE, DyeColor.LIGHT_BLUE, DyeColor.PURPLE, DyeColor.LIME, DyeColor.PINK, DyeColor.CYAN, DyeColor.MAGENTA};
-
-    /**
-     * Подушка лавочки роли CUSHION (сущность minecraft:cushion, как в образцах игрока): отметка стоит в клетке
-     * над сиденьем, подушка — в клетке сиденья на высоте mask/16, повёрнута по спинке (facing), цвет — по ключу
-     * лавочки. Ставится не сразу: у движка с отложенной доставкой (Axiom) сиденья в мире ещё нет.
-     */
-    private void deferCushion(BlockOp op) {
-        cushions.add(op);
-    }
-
     /** Через сколько тиков после подтверждения будится вода: Axiom мог ещё дописывать последние клетки в мир сервера. */
     private static final int FLUID_WAKE_DELAY_TICKS = 40;
 
@@ -280,45 +259,6 @@ public final class BuildJob {
                 world.scheduleTick(new BlockPos(op.pos().x(), op.pos().y(), op.pos().z()), Fluids.WATER,
                         FLUID_WAKE_DELAY_TICKS);
             }
-        }
-    }
-
-    /** Подушки роли CUSHION: после того, как все блоки постройки легли в мир. */
-    private void spawnCushions() {
-        for (BlockOp op : cushions) {
-            cushion(op.pos().x() + 0.5, op.pos().y() - 1 + (op.mask() & 15) / 16.0, op.pos().z() + 0.5,
-                    op.facing(), op.variantKey(), "");
-        }
-        cushions.clear();
-    }
-
-    private static float yaw(Facing f) {
-        return switch (f) {
-            case SOUTH -> 0f;
-            case WEST -> 90f;
-            case NORTH -> 180f;
-            case EAST -> 270f;
-        };
-    }
-
-    /** Подушка в точке (x, y, z); цвет — заданный краситель или по ключу. */
-    private void cushion(double x, double y, double z, Facing facing, int key, String color) {
-        Identifier id = Identifier.tryParse("minecraft:cushion");
-        EntityType<?> type = id == null ? null : BuiltInRegistries.ENTITY_TYPE.get(id).map(h -> h.value()).orElse(null);
-        if (type == null) {
-            return; // версия игры без подушек
-        }
-        Entity e = type.create(world, EntitySpawnReason.STRUCTURE);
-        if (e == null) {
-            return;
-        }
-        if (e instanceof Cushion c) {
-            DyeColor dye = color.isEmpty() ? null : DyeColor.byName(color, null);
-            c.setColor(dye != null ? dye : CUSHION_COLORS[Math.floorMod(key * 0x9E3779B1 ^ seed, CUSHION_COLORS.length)]);
-        }
-        e.snapTo(x, y, z, yaw(facing), 0f);
-        if (world.addFreshEntity(e)) {
-            entities.add(e.getUUID());
         }
     }
 
@@ -347,7 +287,6 @@ public final class BuildJob {
                 continue;
             }
             switch (e.type()) {
-                case "cushion" -> cushion(e.cell().x() + e.fx(), e.cell().y() + e.fy(), e.cell().z() + e.fz(), e.facing(), e.key(), e.data());
                 case "painting" -> painting(e.cell(), e.facing(), e.data());
                 default -> { }
             }
@@ -361,31 +300,6 @@ public final class BuildJob {
             if (e != null) {
                 e.discard();
             }
-        }
-    }
-
-    /**
-     * Убирает сущности постройки при undo: по сохранённым UUID, а подушки, которых по UUID не нашли (чанк сущностей выгружен
-     * или id сменился), — ещё и по области постройки.
-     */
-    static void discard(ServerLevel world, List<UUID> ids, List<BlockOp> ops) {
-        discard(world, ids);
-        if (ops.isEmpty()) {
-            return;
-        }
-        int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE,
-                z1 = Integer.MIN_VALUE;
-        for (BlockOp op : ops) {
-            x0 = Math.min(x0, op.pos().x());
-            x1 = Math.max(x1, op.pos().x());
-            y0 = Math.min(y0, op.pos().y());
-            y1 = Math.max(y1, op.pos().y());
-            z0 = Math.min(z0, op.pos().z());
-            z1 = Math.max(z1, op.pos().z());
-        }
-        AABB box = new AABB(x0, y0, z0, x1 + 1, y1 + 2, z1 + 1);
-        for (Cushion c : world.getEntitiesOfClass(Cushion.class, box)) {
-            c.discard();
         }
     }
 
@@ -458,7 +372,7 @@ public final class BuildJob {
             // чанк проверяется только при смене: в пределах одного чанка (а операции идут по Y) проверка
             // hasChunk — третий поиск чанка на каждый блок. При провале кэш снимается, чтобы счётчик срыва
             // работал ровно как раньше.
-            long chunk = ChunkPos.pack(x >> 4, z >> 4);
+            long chunk = ChunkPos.asLong(x >> 4, z >> 4);
             if (chunk != lastChunkKey) {
                 if (!world.hasChunk(x >> 4, z >> 4)) {
                     lastChunkKey = Long.MIN_VALUE;
@@ -497,9 +411,6 @@ public final class BuildJob {
                 writer.write(pos, state);
                 placed[next] = state;
                 changed++;
-                if (op.role() == Role.CUSHION) {
-                    deferCushion(op);
-                }
             } else if (op.role() != Role.AIR && op.role() != Role.CUSHION) {
                 if (writer.read(pos) == placed[next]) {
                     BlockState state = resolver.resolve(op);
@@ -541,7 +452,6 @@ public final class BuildJob {
             }
             closeWriter();
             if (!repaint) {
-                spawnCushions();
                 spawnPlanned();
                 wakeFluids();
             }

@@ -2,11 +2,11 @@ package dev.anti.client;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.KeyMapping;
@@ -45,8 +45,8 @@ public final class AntiClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             dev.anti.lang.Lang.setGameLanguage(client.getLanguageManager().getSelected());
             while (openMenu.consumeClick()) {
-                if (client.gui.screen() == null && client.player != null) {
-                    client.gui.setScreen(new BuilderScreen());
+                if (client.screen == null && client.player != null) {
+                    client.setScreen(new BuilderScreen());
                 }
             }
             while (editor.consumeClick()) {
@@ -119,9 +119,9 @@ public final class AntiClient implements ClientModInitializer {
                 Holograms.remove(client, client.hasShiftDown());
             }
         });
-        LevelRenderEvents.COLLECT_SUBMITS.register(Holograms::render);
-        LevelRenderEvents.COLLECT_SUBMITS.register(EditMode::render);
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("anti", "editor_tools"), EditMode::hud);
+        WorldRenderEvents.AFTER_ENTITIES.register(Holograms::render);
+        WorldRenderEvents.AFTER_ENTITIES.register(EditMode::render);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("anti", "editor_tools"), (graphics, tick) -> EditMode.hud(graphics));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             Holograms.clear();
             EditMode.reset();
@@ -140,6 +140,6 @@ public final class AntiClient implements ClientModInitializer {
     }
 
     private static KeyMapping key(String name, int code) {
-        return KeyMappingHelper.registerKeyMapping(new KeyMapping("key.anti." + name, code, CATEGORY));
+        return KeyBindingHelper.registerKeyBinding(new KeyMapping("key.anti." + name, code, CATEGORY));
     }
 }

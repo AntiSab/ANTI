@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** Интерьеры комплексов: классы с доской и партами, палаты с кроватями, столики в кафе; до мебели можно дойти от входа. */
 class ComplexInteriorTest {
@@ -35,10 +36,10 @@ class ComplexInteriorTest {
 
     /** Кафе по образцу игрока (участок и крыша по умолчанию): сидений-подушек из образца в зале достаточно. */
     @Test
-    void cafeFromSampleHasSeatsAsCushionEntities() {
+    void cafeFromSampleHasNoCushionEntities() {
         BuildingPlan p = new ComplexStrategy().plan(spec(ComplexKind.CAFE, 1, 1));
         long seats = p.entities().stream().filter(e -> e.type().equals("cushion")).count();
-        assertTrue(seats >= 4, "сидений в кафе мало: " + seats);
+        assertEquals(0, seats);
     }
 
     /** Кафе, которое строится кодом (скатная крыша — образца с ней нет): столики в зале. */

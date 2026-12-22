@@ -33,7 +33,7 @@ import dev.anti.menu.PresetStore;
 import dev.anti.build.BuildRequest;
 import dev.anti.menu.VoxelRenderer;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -323,7 +323,7 @@ public final class BuilderScreen extends Screen {
             mx += modeW + gap;
         }
         addRenderableWidget(ThemedButton.builder(dev.anti.lang.Lang.lit("Библиотека"),
-                b -> minecraft.gui.setScreen(new LibraryScreen(this, model, this::presetLoaded)))
+                b -> minecraft.setScreen(new LibraryScreen(this, model, this::presetLoaded)))
                 .bounds(width - 10 - 100 - 4 - 100, ty, 100, 16).build());
         addRenderableWidget(ThemedButton.builder(dev.anti.lang.Lang.lit("Сбросить вид"), b -> {
             yaw = 30;
@@ -491,7 +491,7 @@ public final class BuilderScreen extends Screen {
                                 Consumer<Integer> setter) {
         String name = options.get(Math.max(0, Math.min(options.size() - 1, current))).name();
         return ThemedButton.builder(dev.anti.lang.Lang.lit(label + ": " + name + "  ▾"),
-                        b -> minecraft.gui.setScreen(new InfraPickerScreen(this, heading, options, current, i -> {
+                        b -> minecraft.setScreen(new InfraPickerScreen(this, heading, options, current, i -> {
                             setter.accept(i);
                             recompute();
                             dirty3d = true;
@@ -653,7 +653,7 @@ public final class BuilderScreen extends Screen {
         VehicleScheme scheme = model.transport.scheme();
         int[] base = baseColors();
         int[][] roleTextures = BlockTextures.load(minecraft, PaletteStore.get(model.paletteId).orElse(null));
-        minecraft.gui.setScreen(new VehicleGridScreen(this, "Образец машины", models, model.transport.vehicle(),
+        minecraft.setScreen(new VehicleGridScreen(this, "Образец машины", models, model.transport.vehicle(),
                 m -> vehicleTask(m, scheme, base, roleTextures),
                 m -> m.length() + "×" + m.width() + "×" + m.height(),
                 id -> {
@@ -796,7 +796,7 @@ public final class BuilderScreen extends Screen {
         String name = PaletteStore.get(model.paletteId).map(Palette::name).orElse(model.paletteId);
         section("Палитра");
         row(ThemedButton.builder(dev.anti.lang.Lang.lit("Палитра: " + name + "  ▾"),
-                        b -> minecraft.gui.setScreen(new PalettePickerScreen(this, model.paletteId, this::useAfterSave)))
+                        b -> minecraft.setScreen(new PalettePickerScreen(this, model.paletteId, this::useAfterSave)))
                 .bounds(10, 0, PANEL_W, 20).build());
         if (model.buildingStyle == BuildingStyle.TOWNHOUSES) {
             row(check("Палитра на каждый подъезд", model.mixSections, v -> {
@@ -975,7 +975,7 @@ public final class BuilderScreen extends Screen {
                 if (identifier == null) {
                     continue;
                 }
-                BuiltInRegistries.BLOCK.getOptional(identifier).ifPresent(block -> {
+                dev.anti.build.BlockCompatibility.find(identifier.toString()).ifPresent(block -> {
                     int rgb = block.defaultMapColor().col;
                     if (rgb != 0) {
                         paletteColors.put(role, rgb);
@@ -1042,7 +1042,7 @@ public final class BuilderScreen extends Screen {
 
     /** Меню не отпускает некорректную схему: причины перечислены в самом меню, в чате — только знак. */
     private void refuseInChat() {
-        minecraft.player.sendSystemMessage(Chat.warn("такое строить нельзя — причины в сообщениях меню"));
+        minecraft.player.displayClientMessage(Chat.warn("такое строить нельзя — причины в сообщениях меню"), false);
     }
 
     private void send(boolean build) {
@@ -1104,7 +1104,7 @@ public final class BuilderScreen extends Screen {
                     previewTextures(), new VoxelRenderer.Style(true, false));
             thumbnail = new PresetStore.Thumbnail(HouseLibrary.THUMB_W, HouseLibrary.THUMB_H, pixels);
         }
-        minecraft.gui.setScreen(new SaveHouseScreen(this, model, thumbnail));
+        minecraft.setScreen(new SaveHouseScreen(this, model, thumbnail));
     }
 
     private void repaint() {
@@ -1224,15 +1224,13 @@ public final class BuilderScreen extends Screen {
 
     // ---------- отрисовка ----------
 
-    /** {@code delta} в 26.3 — не остаток тика, а интервал кадра в тиках ({@code Gui.java:177} ->
-     * {@code DeltaTracker#getGameTimeDeltaTicks()}); для интерполяций нужен другой метод
-     * ({@code getGameTimeDeltaPartialTick}), поэтому delta здесь не используется. */
+    /** В 26.4 координаты курсора доступны через экстрактор; дельта кадра здесь не используется. */
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
         collectPlan();
         Theme.background(ctx, width, height);
         Theme.panel(ctx, 4, 2, PANEL_W + 16, height - 2);
-        super.extractRenderState(ctx, mouseX, mouseY, delta);
+        super.render(ctx, mouseX, mouseY, delta);
         drawPanelDecor(ctx);
         draw3d(ctx);
         if (radial != null) {
@@ -1242,13 +1240,13 @@ public final class BuilderScreen extends Screen {
     }
 
     /** Заголовки секций, разделитель над кнопками действий и полоса прокрутки панели. */
-    private void drawPanelDecor(GuiGraphicsExtractor ctx) {
+    private void drawPanelDecor(GuiGraphics ctx) {
         for (Header h : headers) {
             int y = CONTENT_TOP + h.y() - scroll;
             if (y < CONTENT_TOP || y + 10 > contentBottom()) {
                 continue;
             }
-            ctx.text(font, dev.anti.lang.Lang.tr(h.text()).toUpperCase(java.util.Locale.ROOT), 12, y + 3, Theme.ACCENT, false);
+            ctx.drawString(font, dev.anti.lang.Lang.tr(h.text()).toUpperCase(java.util.Locale.ROOT), 12, y + 3, Theme.ACCENT, false);
             int lx = 16 + font.width(dev.anti.lang.Lang.tr(h.text()).toUpperCase(java.util.Locale.ROOT));
             ctx.fill(lx, y + 7, 10 + PANEL_W, y + 8, 0x604A2D85);
         }
@@ -1262,7 +1260,7 @@ public final class BuilderScreen extends Screen {
         }
     }
 
-    private void draw3d(GuiGraphicsExtractor ctx) {
+    private void draw3d(GuiGraphics ctx) {
         int left = previewLeft();
         int top = previewTop();
         int right = previewRight();
@@ -1270,9 +1268,9 @@ public final class BuilderScreen extends Screen {
         // окно предпросмотра — кусочек ночного неба: дом стоит на столе посреди звёзд
         ctx.fillGradient(left, top, right, bottom, 0xFF0C0618, 0xFF22103F);
         Theme.stars(ctx, left, top, right, bottom, 90);
-        ctx.outline(left, top, right - left, bottom - top, Theme.PANEL_BORDER);
+        ctx.renderOutline(left, top, right - left, bottom - top, Theme.PANEL_BORDER);
         if (renderer == null) {
-            ctx.text(font, dev.anti.lang.Lang.lit("Предпросмотр недоступен"), left + 6, top + 6, 0xFFFF8080, false);
+            ctx.drawString(font, dev.anti.lang.Lang.lit("Предпросмотр недоступен"), left + 6, top + 6, 0xFFFF8080, false);
             drawSummary(ctx);
             return;
         }
@@ -1289,8 +1287,8 @@ public final class BuilderScreen extends Screen {
         // TextureAtlas#clearTextureData закрывает спрайты прошлого поколения. Метка новой эпохи —
         // экземпляр BlockStateModelSet: ModelManager#apply создаёт его заново на каждую перезагрузку
         // (ModelManager.java:245), сам ResourceManager при этом не подменяется.
-        if (minecraft.getModelManager().getBlockStateModelSet() != bakedModelSet) {
-            bakedModelSet = minecraft.getModelManager().getBlockStateModelSet();
+        if (minecraft.getModelManager().getBlockModelShaper().getBlockModel(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()) != bakedModelSet) {
+            bakedModelSet = minecraft.getModelManager().getBlockModelShaper().getBlockModel(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
             cachedTextures = null;
             dirty3d = true;
         }
@@ -1315,7 +1313,7 @@ public final class BuilderScreen extends Screen {
             dirty3d = false;
         }
         preview3D.draw(ctx, left, top, areaW, areaH);
-        ctx.text(font, dev.anti.lang.Lang.lit("Тяните мышью — стол крутится, колесо — масштаб"), left + 4, top + 4, Theme.TEXT_DIM, false);
+        ctx.drawString(font, dev.anti.lang.Lang.lit("Тяните мышью — стол крутится, колесо — масштаб"), left + 4, top + 4, Theme.TEXT_DIM, false);
         drawSummary(ctx);
     }
 
@@ -1352,7 +1350,7 @@ public final class BuilderScreen extends Screen {
     }
 
     /** Сводка поверх нижней части предпросмотра: снизу вверх, на тёмной подложке. */
-    private void drawSummary(GuiGraphicsExtractor ctx) {
+    private void drawSummary(GuiGraphics ctx) {
         int left = previewLeft();
         int max = previewRight() - left - 8;
         List<String> lines = new ArrayList<>(evaluation.lines());
@@ -1379,7 +1377,7 @@ public final class BuilderScreen extends Screen {
         ctx.fill(left, boxTop - 2, previewRight(), previewBottom(), 0x99000000);
         int y = boxTop + 1;
         for (int i = 0; i < wrapped.size(); i++) {
-            ctx.text(font, wrapped.get(i), left + 4, y, colors.get(i), false);
+            ctx.drawString(font, wrapped.get(i), left + 4, y, colors.get(i), false);
             y += 10;
         }
     }
@@ -1407,7 +1405,7 @@ public final class BuilderScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+        protected void renderWidget(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
             int box = Math.min(getHeight(), 14);
             int bx = getX();
             int by = getY() + (getHeight() - box) / 2;
@@ -1423,7 +1421,7 @@ public final class BuilderScreen extends Screen {
                 ctx.fill(bx + 9, by + 5, bx + 11, by + 7, c);
             }
             var font = net.minecraft.client.Minecraft.getInstance().font;
-            ctx.text(font, getMessage(), bx + box + 5, by + (box - 8) / 2 + 1, Theme.TEXT, false);
+            ctx.drawString(font, getMessage(), bx + box + 5, by + (box - 8) / 2 + 1, Theme.TEXT, false);
         }
     }
 
@@ -1454,7 +1452,7 @@ public final class BuilderScreen extends Screen {
 
         /** Ползунок темы: дорожка как кнопка, заполненная часть — фиолетовая, ручка — светлая полоска. */
         @Override
-        public void extractWidgetRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+        public void renderWidget(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             Theme.button(ctx, x, y, w, h, isHoveredOrFocused(), false, active);
             int fill = x + 1 + (int) Math.round(value * (w - 2));

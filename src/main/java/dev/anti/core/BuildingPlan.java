@@ -20,7 +20,7 @@ public record BuildingPlan(int sizeX, int sizeY, int sizeZ, List<BlockOp> ops,
 
     public BuildingPlan {
         ops = doorHinges(ops);
-        entities = entities == null ? List.of() : List.copyOf(entities);
+        entities = entities == null ? List.of() : entities.stream().filter(entity -> !entity.type().equals("cushion")).toList();
     }
 
     /** План со ступенями к входу. */

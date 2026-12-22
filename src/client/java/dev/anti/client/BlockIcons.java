@@ -2,7 +2,7 @@ package dev.anti.client;
 
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -14,8 +14,7 @@ final class BlockIcons {
     private BlockIcons() {}
 
     static Optional<Block> find(String id) {
-        Identifier identifier = Identifier.tryParse(id);
-        return identifier == null ? Optional.empty() : BuiltInRegistries.BLOCK.getOptional(identifier);
+        return dev.anti.build.BlockCompatibility.find(id);
     }
 
     static String idOf(Block block) {
@@ -31,9 +30,9 @@ final class BlockIcons {
         return 0xFF000000 | block.defaultMapColor().col;
     }
 
-    static void draw(GuiGraphicsExtractor ctx, ItemStack stack, int color, int x, int y) {
+    static void draw(GuiGraphics ctx, ItemStack stack, int color, int x, int y) {
         if (!stack.isEmpty()) {
-            ctx.item(stack, x, y);
+            ctx.renderItem(stack, x, y);
         } else {
             ctx.fill(x, y, x + 16, y + 16, color);
         }

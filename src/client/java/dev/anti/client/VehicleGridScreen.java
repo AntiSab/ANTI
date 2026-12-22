@@ -3,7 +3,7 @@ package dev.anti.client;
 import dev.anti.transport.VehicleModel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -163,11 +163,11 @@ final class VehicleGridScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
         ctx.fill(0, 0, width, height, 0xD0000000);
-        super.extractRenderState(ctx, mouseX, mouseY, delta);
+        super.render(ctx, mouseX, mouseY, delta);
         Minecraft mc = Minecraft.getInstance();
-        ctx.text(font, dev.anti.lang.Lang.lit(heading + ": щёлкните по машине, колесо мыши листает."), 12, 12, 0xFFFFFFFF, false);
+        ctx.drawString(font, dev.anti.lang.Lang.lit(heading + ": щёлкните по машине, колесо мыши листает."), 12, 12, 0xFFFFFFFF, false);
         hovered = tileAt(mouseX, mouseY);
         for (int i = 0; i < count(); i++) {
             if (!visible(i)) {
@@ -183,7 +183,7 @@ final class VehicleGridScreen extends Screen {
             boolean chosen = i == 0 ? current.isEmpty() : models.get(i - 1).id().equals(current);
             Theme.button(ctx, x, y, tile, tile + LABEL_H, i == hovered, chosen && i != hovered, true);
             if (i == hovered) {
-                ctx.outline(x - 1, y - 1, tile + 2, tile + LABEL_H + 2, 0xFFFFFFFF);
+                ctx.renderOutline(x - 1, y - 1, tile + 2, tile + LABEL_H + 2, 0xFFFFFFFF);
             }
             if (i == 0) {
                 Theme.label(ctx, dev.anti.lang.Lang.lit("по seed"), x, y, tile, tile, Theme.TEXT);
@@ -191,7 +191,7 @@ final class VehicleGridScreen extends Screen {
                 pictures[i].draw(ctx, x, y, tile, tile);
             } else if (done != FAILED) {
                 int dots = (int) (System.currentTimeMillis() / 300 % 4);
-                ctx.text(font, ".".repeat(dots), x + tile / 2 - 5, y + tile / 2 - 4, Theme.TEXT_DIM, false);
+                ctx.drawString(font, ".".repeat(dots), x + tile / 2 - 5, y + tile / 2 - 4, Theme.TEXT_DIM, false);
             }
             if (i > 0) {
                 VehicleModel m = models.get(i - 1);
@@ -201,7 +201,7 @@ final class VehicleGridScreen extends Screen {
         }
         if (totalRows() > rowsVisible()) {
             String pages = (firstRow + 1) + "–" + Math.min(totalRows(), firstRow + rowsVisible()) + " / " + totalRows();
-            ctx.text(font, pages, width - 12 - font.width(pages), 12, Theme.TEXT_DIM, false);
+            ctx.drawString(font, pages, width - 12 - font.width(pages), 12, Theme.TEXT_DIM, false);
         }
     }
 
@@ -211,7 +211,7 @@ final class VehicleGridScreen extends Screen {
             int i = tileAt(event.x(), event.y());
             if (i >= 0) {
                 onChoose.accept(i == 0 ? "" : models.get(i - 1).id());
-                minecraft.gui.setScreen(parent);
+                minecraft.setScreen(parent);
                 return true;
             }
         }
@@ -247,6 +247,6 @@ final class VehicleGridScreen extends Screen {
 
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(parent);
+        minecraft.setScreen(parent);
     }
 }

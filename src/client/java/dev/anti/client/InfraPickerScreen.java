@@ -1,7 +1,7 @@
 package dev.anti.client;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
@@ -69,14 +69,14 @@ final class InfraPickerScreen extends Screen {
         addRenderableWidget(Button.builder(dev.anti.lang.Lang.lit("Назад"), b -> onClose()).bounds(12 + bw + 6, by, bw, 20).build());
     }
 
-    private void drawRow(GuiGraphicsExtractor ctx, Font font, Row row, int x, int y, int w, int h,
+    private void drawRow(GuiGraphics ctx, Font font, Row row, int x, int y, int w, int h,
                          boolean selected, boolean hovered, int mouseX, int mouseY) {
         if (selected) {
             ctx.fill(x, y, x + w, y + h, 0x664C7DFF);
         } else if (hovered) {
             ctx.fill(x, y, x + w, y + h, 0x33FFFFFF);
         }
-        ctx.text(font, dev.anti.lang.Lang.tr(row.name()), x + 8, y + 10, 0xFFFFFFFF, false);
+        ctx.drawString(font, dev.anti.lang.Lang.tr(row.name()), x + 8, y + 10, 0xFFFFFFFF, false);
         int ix = x + w - 8 - row.icons().size() * 20;
         int iy = y + 6;
         for (Icon icon : row.icons()) {
@@ -89,11 +89,11 @@ final class InfraPickerScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
         ctx.fill(0, 0, width, height, 0xD0000000);
         tooltip = null;
-        super.extractRenderState(ctx, mouseX, mouseY, delta);
-        ctx.text(font, dev.anti.lang.Lang.lit(heading + ": двойной клик — выбрать."), 12, 12, 0xFFFFFFFF, false);
+        super.render(ctx, mouseX, mouseY, delta);
+        ctx.drawString(font, dev.anti.lang.Lang.lit(heading + ": двойной клик — выбрать."), 12, 12, 0xFFFFFFFF, false);
         list.render(ctx, font, mouseX, mouseY);
         if (tooltip != null) {
             ctx.setTooltipForNextFrame(font, font.split(tooltip, 150), DefaultTooltipPositioner.INSTANCE, mouseX, mouseY, true);
@@ -128,11 +128,11 @@ final class InfraPickerScreen extends Screen {
         if (list.selected >= 0) {
             onChoose.accept(list.selected);
         }
-        minecraft.gui.setScreen(parent);
+        minecraft.setScreen(parent);
     }
 
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(parent);
+        minecraft.setScreen(parent);
     }
 }

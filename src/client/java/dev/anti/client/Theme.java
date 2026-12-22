@@ -2,7 +2,7 @@ package dev.anti.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -29,13 +29,13 @@ final class Theme {
     private Theme() {}
 
     /** Фон экрана: вертикальный градиент от почти чёрного к фиолетовому и неподвижные звёзды. */
-    static void background(GuiGraphicsExtractor ctx, int w, int h) {
+    static void background(GuiGraphics ctx, int w, int h) {
         ctx.fillGradient(0, 0, w, h, BG_TOP, BG_BOTTOM);
         stars(ctx, 0, 0, w, h, 140);
     }
 
     /** Звёзды в прямоугольнике: одни и те же при каждом кадре (хеш от номера), разной яркости. */
-    static void stars(GuiGraphicsExtractor ctx, int x0, int y0, int x1, int y1, int count) {
+    static void stars(GuiGraphics ctx, int x0, int y0, int x1, int y1, int count) {
         int w = x1 - x0, h = y1 - y0;
         if (w <= 0 || h <= 0) {
             return;
@@ -51,14 +51,14 @@ final class Theme {
     }
 
     /** Панель: полупрозрачная подложка, рамка и светлая полоса сверху. */
-    static void panel(GuiGraphicsExtractor ctx, int x0, int y0, int x1, int y1) {
+    static void panel(GuiGraphics ctx, int x0, int y0, int x1, int y1) {
         ctx.fill(x0, y0, x1, y1, PANEL);
-        ctx.outline(x0, y0, x1 - x0, y1 - y0, PANEL_BORDER);
+        ctx.renderOutline(x0, y0, x1 - x0, y1 - y0, PANEL_BORDER);
         ctx.fill(x0 + 1, y0 + 1, x1 - 1, y0 + 2, ACCENT);
     }
 
     /** Подложка кнопки: градиент, рамка, блик сверху; выбранная — ярко-фиолетовая, недоступная — тусклая. */
-    static void button(GuiGraphicsExtractor ctx, int x, int y, int w, int h, boolean hovered, boolean selected, boolean active) {
+    static void button(GuiGraphics ctx, int x, int y, int w, int h, boolean hovered, boolean selected, boolean active) {
         int top, bottom, border;
         if (!active) {
             top = 0xFF1E1630;
@@ -78,7 +78,7 @@ final class Theme {
             border = 0xFF5B3A9E;
         }
         ctx.fillGradient(x, y, x + w, y + h, top, bottom);
-        ctx.outline(x, y, w, h, border);
+        ctx.renderOutline(x, y, w, h, border);
         ctx.fill(x + 1, y + 1, x + w - 1, y + 2, 0x30FFFFFF);
     }
 
@@ -87,7 +87,7 @@ final class Theme {
     }
 
     /** Подпись по центру, длинная — обрезается с многоточием. */
-    static void label(GuiGraphicsExtractor ctx, Component text, int x, int y, int w, int h, int color) {
+    static void label(GuiGraphics ctx, Component text, int x, int y, int w, int h, int color) {
         Font font = Minecraft.getInstance().font;
         String s = text.getString();
         if (font.width(s) > w - 8) {
@@ -96,7 +96,7 @@ final class Theme {
             }
             s = s + "…";
         }
-        ctx.text(font, s, x + (w - font.width(s)) / 2, y + (h - 8) / 2, color, false);
+        ctx.drawString(font, s, x + (w - font.width(s)) / 2, y + (h - 8) / 2, color, false);
     }
 
     /** Кнопка темы; selected — подсвечена как выбранная (вкладка, вид предпросмотра). */
@@ -124,8 +124,8 @@ final class Theme {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-            button(ctx, getX(), getY(), getWidth(), getHeight(), isHoveredOrFocused(), selected, active);
+        protected void renderWidget(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+            button(ctx, getX(), getY(), getWidth(), getHeight(), isHovered() || isFocused(), selected, active);
             label(ctx, getMessage(), getX(), getY(), getWidth(), getHeight(), textColor(active, selected));
         }
 

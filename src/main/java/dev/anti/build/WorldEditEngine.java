@@ -64,7 +64,6 @@ public final class WorldEditEngine implements PlacementEngine {
     /** Одна сессия WorldEdit на задачу: буфер копится пачками, сессия закрывается вместе с задачей. */
     private static final class Session implements PlacementWriter {
         private final ServerLevel level;
-        private final FabricAdapter adapter = FabricAdapter.get();
         private final EditSession edit;
         private final int flushBlocks;
         /** Что мы сами поставили и ещё не сбросили в мир: по этому же читает {@link #read}. */
@@ -78,8 +77,8 @@ public final class WorldEditEngine implements PlacementEngine {
             // лимита на число блоков нет: очередь построек и бюджет тика считаются в BuildManager и BuildJob;
             // соседи и onPlace не вызываются (как в UPDATE_CLIENTS), но свет, сети и POI — как обычно
             this.edit = WorldEdit.getInstance().newEditSessionBuilder()
-                    .world(adapter.fromNativeWorld(level))
-                    .actor(player == null ? null : adapter.fromNativePlayer(player))
+                    .world(FabricAdapter.adapt(level))
+                    .actor(player == null ? null : FabricAdapter.adaptPlayer(player))
                     .maxBlocks(-1)
                     .build();
             this.edit.setBlockChangeLimit(-1);
@@ -94,7 +93,7 @@ public final class WorldEditEngine implements PlacementEngine {
             // последнюю позицию и сверяют её по equals (LastAccessExtentCache) — один изменяемый экземпляр
             // на все клетки отдал бы читателю чужой блок, поэтому на каждую клетку он свой
             edit.smartSetBlock(BlockVector3.at(pos.getX(), pos.getY(), pos.getZ()),
-                    adapter.fromNativeBlockState(next));
+                    FabricAdapter.adapt(next));
             pendingWrites.put(pos.asLong(), next);
             pending++;
             if (flushBlocks > 0 && pending >= flushBlocks) {

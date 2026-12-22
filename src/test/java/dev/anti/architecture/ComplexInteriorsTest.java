@@ -38,7 +38,7 @@ class ComplexInteriorsTest {
         BuildingPlan p = new ComplexStrategy().plan(spec(kind, kind.width, kind.depth, kind.floors));
         assertTrue(blackConcrete(p).size() >= 4, "нет прилавков из чёрного бетона");
         assertTrue(count(p, Role.FRAME_SHELF) >= 8, "нет полок у стен лавок");
-        assertTrue(p.entities().stream().anyMatch(e -> e.type().equals("cushion")), "нет продавца на подушке");
+        assertTrue(p.entities().stream().noneMatch(e -> e.type().equals("cushion")));
     }
 
 
@@ -120,10 +120,10 @@ class ComplexInteriorsTest {
             int roof = s.foundationDepth() + 3;
             p.ops().stream().filter(o -> o.pos().y() == roof && (o.role() == Role.AWNING || o.role().name().startsWith("MURAL_")))
                     .forEach(o -> awnings.add(o.role()));
-            cushions += p.entities().size();
+            cushions += p.entities().stream().filter(e -> e.type().equals("cushion")).count();
         }
         assertTrue(awnings.size() >= 5, "навесы одного цвета: " + awnings);
-        assertTrue(cushions > 0, "ни одного продавца на подушке");
+        assertEquals(0, cushions);
     }
 
 }

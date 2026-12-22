@@ -7,7 +7,7 @@ import dev.anti.materials.Palette;
 import dev.anti.menu.RoleLabels;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.item.ItemStack;
@@ -206,7 +206,7 @@ final class PalettePickerScreen extends Screen {
 
     // ---------------------------------------------------------------- список
 
-    private void drawRow(GuiGraphicsExtractor ctx, Font font, Entry entry, int x, int y, int w, int h,
+    private void drawRow(GuiGraphics ctx, Font font, Entry entry, int x, int y, int w, int h,
                          boolean isSelected, boolean hovered, int mouseX, int mouseY) {
         if (isSelected) {
             ctx.fill(x, y, x + w, y + h, 0x806A3FD0);
@@ -214,8 +214,8 @@ final class PalettePickerScreen extends Screen {
             ctx.fill(x, y, x + w, y + h, 0x40B48CFF);
         }
         String name = entry.palette().name();
-        ctx.text(font, name, x + 8, y + 5, Theme.TEXT, false);
-        ctx.text(font, "(" + entry.palette().id() + ")", x + 14 + font.width(name), y + 5, Theme.TEXT_OFF, false);
+        ctx.drawString(font, name, x + 8, y + 5, Theme.TEXT, false);
+        ctx.drawString(font, "(" + entry.palette().id() + ")", x + 14 + font.width(name), y + 5, Theme.TEXT_OFF, false);
         int ix = x + 8;
         int iy = y + 19;
         for (Icon icon : entry.icons()) {
@@ -224,7 +224,7 @@ final class PalettePickerScreen extends Screen {
         }
     }
 
-    private void drawIcon(GuiGraphicsExtractor ctx, Icon icon, int x, int y, int mouseX, int mouseY) {
+    private void drawIcon(GuiGraphics ctx, Icon icon, int x, int y, int mouseX, int mouseY) {
         BlockIcons.draw(ctx, icon.stack(), icon.color(), x, y);
         if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) {
             tooltip = dev.anti.lang.Lang.lit(RoleLabels.of(icon.role()) + ": ").append(icon.blockName());
@@ -263,7 +263,7 @@ final class PalettePickerScreen extends Screen {
         return inX < TILE_W && inY < TILE_H && i < entries.size() ? i : -1;
     }
 
-    private void drawTiles(GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
+    private void drawTiles(GuiGraphics ctx, int mouseX, int mouseY) {
         int hover = tileAt(mouseX, mouseY);
         ctx.enableScissor(0, TOP, width, areaBottom());
         for (int i = 0; i < entries.size(); i++) {
@@ -276,7 +276,7 @@ final class PalettePickerScreen extends Screen {
             Theme.button(ctx, x, y, TILE_W, TILE_H, i == hover, false, true);
             if (i == selected) {
                 ctx.fill(x + 1, y + 1, x + TILE_W - 1, y + TILE_H - 1, 0x606A3FD0);
-                ctx.outline(x, y, TILE_W, TILE_H, Theme.ACCENT_LIGHT);
+                ctx.renderOutline(x, y, TILE_W, TILE_H, Theme.ACCENT_LIGHT);
             }
             Entry e = entries.get(i);
             Theme.label(ctx, dev.anti.lang.Lang.lit(e.palette().name()), x, y + 2, TILE_W, 12, i == selected ? 0xFFFFFFFF : Theme.TEXT);
@@ -306,22 +306,22 @@ final class PalettePickerScreen extends Screen {
     // ---------------------------------------------------------------- отрисовка и мышь
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
         Theme.background(ctx, width, height);
         tooltip = null;
-        super.extractRenderState(ctx, mouseX, mouseY, delta);
-        ctx.text(font, dev.anti.lang.Lang.lit("Палитра — из каких блоков будет дом. Двойной клик — выбрать."), 12, 13, Theme.TEXT, false);
+        super.render(ctx, mouseX, mouseY, delta);
+        ctx.drawString(font, dev.anti.lang.Lang.lit("Палитра — из каких блоков будет дом. Двойной клик — выбрать."), 12, 13, Theme.TEXT, false);
         if (tiles) {
             drawTiles(ctx, mouseX, mouseY);
         } else {
             list.render(ctx, font, mouseX, mouseY);
         }
         if (!status.isEmpty()) {
-            ctx.text(font, dev.anti.lang.Lang.lit(status), 12, height - 40, 0xFFFFD060, false);
+            ctx.drawString(font, dev.anti.lang.Lang.lit(status), 12, height - 40, 0xFFFFD060, false);
         }
         if (tooltip != null) {
             // Все публичные setTooltipForNextFrame без replaceExisting не перекрывают уже поставленный
-            // тултип (GuiGraphicsExtractor.java:1192-1195), а виджеты ставят свой внутри super
+            // тултип (GuiGraphics.java:1192-1195), а виджеты ставят свой внутри super
             // (:57-63) — поэтому просим заменить.
             ctx.setTooltipForNextFrame(font, font.split(tooltip, 150), DefaultTooltipPositioner.INSTANCE,
                     mouseX, mouseY, true);
@@ -378,13 +378,13 @@ final class PalettePickerScreen extends Screen {
             return;
         }
         onChoose.accept(entry.palette().id());
-        minecraft.gui.setScreen(parent);
+        minecraft.setScreen(parent);
     }
 
     private void create() {
         Entry current = selectedEntry();
         Palette base = current != null ? current.palette() : Palette.defaults();
-        minecraft.gui.setScreen(new PaletteEditorScreen(this, parent, onChoose, base, false));
+        minecraft.setScreen(new PaletteEditorScreen(this, parent, onChoose, base, false));
     }
 
     private void edit() {
@@ -397,11 +397,11 @@ final class PalettePickerScreen extends Screen {
             status = "Встроенную палитру править нельзя: нажмите «Новая палитра», она создастся как копия.";
             return;
         }
-        minecraft.gui.setScreen(new PaletteEditorScreen(this, parent, onChoose, entry.palette(), true));
+        minecraft.setScreen(new PaletteEditorScreen(this, parent, onChoose, entry.palette(), true));
     }
 
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(parent);
+        minecraft.setScreen(parent);
     }
 }

@@ -1,9 +1,22 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'fabric-loom' version "${loom_version}"
     id 'maven-publish'
 }
 
-version = project.mod_version
+def selectedMinecraft = findProperty("mc") ?: project.minecraft_version
+def profiles = [
+        "1.21.1": [fabric: "0.116.19+1.21.1", worldedit: "WTAFvuRx", axiom: "1.0.5.3"],
+        "1.21.11": [fabric: "0.141.7+1.21.11", worldedit: "oY3E2pzA", axiom: "1.0.6.1"]
+]
+def profile = profiles[selectedMinecraft]
+if (profile == null) {
+    throw new GradleException("Unsupported Minecraft version: " + selectedMinecraft)
+}
+ext.minecraft_version = selectedMinecraft
+ext.fabric_version = profile.fabric
+ext.worldedit_version = profile.worldedit
+ext.axiom_api_version = profile.axiom
+version = "1.0.0+" + selectedMinecraft
 group = project.maven_group
 
 base {
@@ -21,6 +34,28 @@ loom {
     }
 }
 
+// Older Minecraft APIs are backported as source patches against the shared Free sources.
+if (selectedMinecraft != "1.21.11") {
+    def patchFile = file("versions/${selectedMinecraft}.patch")
+    def generated = layout.buildDirectory.dir("portedSources/${selectedMinecraft}")
+    def preparePortSources = tasks.register("preparePortSources", Sync) {
+        from("src") { include "**/*.java" }
+        into(generated)
+        inputs.file(patchFile)
+        doLast {
+            providers.exec {
+                workingDir(generated.get().asFile)
+                commandLine("git", "apply", "--no-index", "--ignore-space-change", patchFile.absolutePath)
+            }.result.get().assertNormalExitValue()
+        }
+    }
+    sourceSets.main.java.setSrcDirs([generated.map { it.dir("main/java") }])
+    sourceSets.client.java.setSrcDirs([generated.map { it.dir("client/java") }])
+    sourceSets.test.java.setSrcDirs([generated.map { it.dir("test/java") }])
+    tasks.withType(JavaCompile).configureEach { dependsOn(preparePortSources) }
+    tasks.matching { it.name == "sourcesJar" }.configureEach { dependsOn(preparePortSources) }
+}
+
 fabricApi {
     configureDataGeneration {
         client = true
@@ -31,6 +66,7 @@ repositories {
     // Движки постановки блоков — только на компиляцию: моды пользователь ставит сам, в jar ANTIs их нет
     // (WorldEdit под GPL, Axiom вовсе с закрытой лицензией — см. ADR-0003).
     maven { name = "EngineHub"; url = "https://maven.enginehub.org/repo/" }
+    maven { name = "Modrinth"; url = "https://api.modrinth.com/maven" }
     maven { name = "JitPack"; url = "https://jitpack.io" }
 }
 
@@ -40,30 +76,33 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
     // MIT-слой клиента Axiom (реализации приходят из джара Axiom в рантайме) и API WorldEdit для Fabric
-    compileOnly "com.github.moulberry:AxiomClientAPI:${project.axiom_api_version}"
-    compileOnly "com.sk89q.worldedit:worldedit-fabric-mc${project.minecraft_version}:${project.worldedit_version}"
+    modCompileOnly "com.github.moulberry:AxiomClientAPI:${project.axiom_api_version}"
+    modCompileOnly "maven.modrinth:worldedit:${project.worldedit_version}"
 }
 
 processResources {
     inputs.property "version", project.version
     inputs.property "minecraft_version", project.minecraft_version
     inputs.property "loader_version", project.loader_version
+    inputs.property "fabric_version", project.fabric_version
     filteringCharset "UTF-8"
 
     filesMatching("fabric.mod.json") {
         expand "version": project.version,
                 "minecraft_version": project.minecraft_version,
                 "loader_version": project.loader_version,
+                "fabric_version": project.fabric_version,
                 "mod_name": "ANTI"
     }
 }
 
-def targetJavaVersion = 25
+def targetJavaVersion = 21
 tasks.withType(JavaCompile).configureEach {
     // ensure that the encoding is set to UTF-8, no matter what the system default is
     // this fixes some edge cases with special characters not displaying correctly

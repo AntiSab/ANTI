@@ -2,7 +2,7 @@ package dev.anti.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -146,7 +146,7 @@ final class RadialMenu {
         return cy - (int) Math.round(Math.cos(i * step()) * r) - (tile + LABEL_H) / 2;
     }
 
-    void render(GuiGraphicsExtractor ctx, Font font, int mouseX, int mouseY) {
+    void render(GuiGraphics ctx, Font font, int mouseX, int mouseY) {
         Minecraft mc = Minecraft.getInstance();
         hovered = indexAt(mouseX, mouseY);
         if (!ring.ready()) {
@@ -164,14 +164,14 @@ final class RadialMenu {
             int x = tileX(i), y = tileY(i);
             Theme.button(ctx, x - 2, y - 2, tile + 4, tile + 4, i == hovered, i == current && i != hovered, true);
             if (i == hovered) {
-                ctx.outline(x - 3, y - 3, tile + 6, tile + 6, 0xFFFFFFFF);
+                ctx.renderOutline(x - 3, y - 3, tile + 6, tile + 6, 0xFFFFFFFF);
             }
             if (uploaded[i] && pictures[i].ready()) {
                 pictures[i].draw(ctx, x, y, tile, tile);
             } else if (done != FAILED) {
                 // картинка ещё строится: три точки
                 int dots = (int) (System.currentTimeMillis() / 300 % 4);
-                ctx.text(font, ".".repeat(dots), x + tile / 2 - 5, y + tile / 2 - 4, Theme.TEXT_DIM, false);
+                ctx.drawString(font, ".".repeat(dots), x + tile / 2 - 5, y + tile / 2 - 4, Theme.TEXT_DIM, false);
             } else {
                 Theme.label(ctx, dev.anti.lang.Lang.lit(options.get(i).label()), x - 2, y, tile + 4, tile, Theme.TEXT);
             }
@@ -191,12 +191,12 @@ final class RadialMenu {
         List<FormattedCharSequence> lines = font.split(dev.anti.lang.Lang.lit(middle), Math.max(40, ri * 2 - 16));
         int ty = show >= 0 && uploaded[show] ? cy + (int) (ri * 0.575) - 2 : cy - lines.size() * 5;
         for (FormattedCharSequence line : lines) {
-            ctx.text(font, line, cx - font.width(line) / 2, ty, show >= 0 ? 0xFFFFFFFF : Theme.ACCENT_LIGHT, true);
+            ctx.drawString(font, line, cx - font.width(line) / 2, ty, show >= 0 ? 0xFFFFFFFF : Theme.ACCENT_LIGHT, true);
             ty += 10;
         }
         if (show < 0) {
             String hint = dev.anti.lang.Lang.tr("наведите и щёлкните");
-            ctx.text(font, hint, cx - font.width(hint) / 2, ty + 2, Theme.TEXT_OFF, false);
+            ctx.drawString(font, hint, cx - font.width(hint) / 2, ty + 2, Theme.TEXT_OFF, false);
         }
     }
 

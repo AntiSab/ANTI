@@ -18,10 +18,9 @@ import dev.anti.core.SeedCode;
 import dev.anti.net.HouseInfoPayload;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
-import net.minecraft.client.DeltaTracker;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -155,7 +154,7 @@ final class EditMode {
             mc.player.connection.sendCommand("gamemode " + modeBefore.getName());
             modeBefore = null;
         }
-        mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit(on ? hintFor(tool) : "Редактор выключен"));
+        mc.player.displayClientMessage(dev.anti.lang.Lang.lit(on ? hintFor(tool) : "Редактор выключен"), true);
     }
 
     /** R в редакторе: следующий инструмент. */
@@ -166,7 +165,7 @@ final class EditMode {
         tool = Tool.values()[(tool.ordinal() + 1) % Tool.values().length];
         dragging = null;
         ghost = null;
-        mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit(hintFor(tool)));
+        mc.player.displayClientMessage(dev.anti.lang.Lang.lit(hintFor(tool)), true);
     }
 
     private static String hintFor(Tool t) {
@@ -202,7 +201,7 @@ final class EditMode {
         }
         Optional<Pos> at = aimedBlock(mc);
         if (at.isEmpty()) {
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Наведите прицел на дом"));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Наведите прицел на дом"), true);
             return;
         }
         pendingSelect = true;
@@ -229,11 +228,11 @@ final class EditMode {
             placement = at.get();
             planned = plan.get();
             solidBox();
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit((rebuilt ? "Перестроено: " : "Выделено: ") + describe(request)
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit((rebuilt ? "Перестроено: " : "Выделено: ") + describe(request)
                     + (tool == Tool.PART ? (PartEdit.supported(request) ? ". ЛКМ и ПКМ — углы части"
                     : ". ЛКМ и ПКМ — углы части, стрелки повторят или вырежут её копированием блоков")
                     : tool == Tool.MOVE ? ". Тяните стрелки — дом переедет целиком"
-                    : ". Тяните стрелки — дом перестроится по своему шаблону и палитре")));
+                    : ". Тяните стрелки — дом перестроится по своему шаблону и палитре")), true);
             return;
         }
         kind = Kind.BLOCKS;
@@ -242,14 +241,14 @@ final class EditMode {
                 p -> !PlacementCheck.overwritable(level.getBlockState(new BlockPos(p.x(), p.y(), p.z()))));
         if (b == null) {
             kind = Kind.NONE;
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Под прицелом не постройка (земля, трава или дерево)"));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Под прицелом не постройка (земля, трава или дерево)"), true);
             return;
         }
         boxMin = b.min();
         boxMax = b.max();
-        mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Дом построен до реестра — известны только блоки (" + size(boxMin, boxMax)
+        mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Дом построен до реестра — известны только блоки (" + size(boxMin, boxMax)
                 + (tool == Tool.MOVE ? "). Перенести его нельзя: переезжают только дома из реестра"
-                : "). Инструмент «Часть»: углы части, стрелки — повторить или вырезать её")));
+                : "). Инструмент «Часть»: углы части, стрелки — повторить или вырезать её")), true);
     }
 
     /** Застройка выделенного дома из реестра в мире (без пустых отступов плана): по ней часть копируется блоками. */
@@ -289,7 +288,7 @@ final class EditMode {
         mc.player.connection.sendCommand(next.text() + " at=" + placement.text() + " replace=" + houseId);
         request = next;
         awaitingRebuild = true;
-        mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Перестраивается с новым seed: " + describe(next)));
+        mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Перестраивается с новым seed: " + describe(next)), true);
     }
 
     /** V: машины на выделенной дороге или перекрёстке включаются и выключаются. */
@@ -298,7 +297,7 @@ final class EditMode {
             return;
         }
         if (!junction() && !road()) {
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Выделите дорогу или перекрёсток (ЛКМ в инструменте «Дом»)"));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Выделите дорогу или перекрёсток (ЛКМ в инструменте «Дом»)"), true);
             return;
         }
         setTraffic(mc, !infra().traffic());
@@ -312,7 +311,7 @@ final class EditMode {
     private static void setTraffic(Minecraft mc, boolean add) {
         boolean had = infra().traffic();
         if (!add && !had) {
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Машин на дороге нет"));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Машин на дороге нет"), true);
             return;
         }
         BuildRequest next = request.withOption("traffic", String.valueOf(add));
@@ -322,7 +321,7 @@ final class EditMode {
         mc.player.connection.sendCommand(next.text() + " at=" + placement.text() + " replace=" + houseId);
         request = next;
         awaitingRebuild = true;
-        mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit(!add ? "Машины на дороге: убраны" : had ? "Машины на дороге: новая раскладка" : "Машины на дороге: добавлены"));
+        mc.player.displayClientMessage(dev.anti.lang.Lang.lit(!add ? "Машины на дороге: убраны" : had ? "Машины на дороге: новая раскладка" : "Машины на дороге: добавлены"), true);
     }
 
     static void clear(Minecraft mc) {
@@ -333,12 +332,12 @@ final class EditMode {
         dragging = null;
         ghost = null;
         partA = partB = null;
-        mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Выделение сброшено"));
+        mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Выделение сброшено"), true);
     }
 
     /** Каждый тик: наведение на стрелки и знаки, нажатия мыши, перетаскивание. */
     static void tick(Minecraft mc) {
-        if (!on || mc.player == null || mc.level == null || mc.gui.screen() != null) {
+        if (!on || mc.player == null || mc.level == null || mc.screen != null) {
             attackWas = useWas = false;
             return;
         }
@@ -364,7 +363,7 @@ final class EditMode {
                     if (partA == null) {
                         partA = p;
                     }
-                    mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Второй угол части: " + p.x() + " " + p.y() + " " + p.z() + ". Тяните стрелки на части"));
+                    mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Второй угол части: " + p.x() + " " + p.y() + " " + p.z() + ". Тяните стрелки на части"), true);
                 });
             }
         }
@@ -391,8 +390,8 @@ final class EditMode {
                 if (at.isPresent() && kind != Kind.NONE && insideHouse(at.get())) {
                     partA = at.get();
                     partB = null;
-                    mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Первый угол части: " + at.get().x() + " " + at.get().y() + " "
-                            + at.get().z() + ". ПКМ — второй угол"));
+                    mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Первый угол части: " + at.get().x() + " " + at.get().y() + " "
+                            + at.get().z() + ". ПКМ — второй угол"), true);
                 } else {
                     selectHouse(mc);
                 }
@@ -443,8 +442,8 @@ final class EditMode {
         } else {
             int len = blocksPartLength(dragging.dir());
             int times = Math.round(delta / (float) len);
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit(times > 0 ? "Повторить часть ×" + times + " (" + len * times + " блоков)"
-                    : times < 0 ? "Вырезать часть (" + len + " блоков)" : "Тяните наружу — повторить часть, внутрь — вырезать"));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit(times > 0 ? "Повторить часть ×" + times + " (" + len * times + " блоков)"
+                    : times < 0 ? "Вырезать часть (" + len + " блоков)" : "Тяните наружу — повторить часть, внутрь — вырезать"), true);
         }
     }
 
@@ -499,27 +498,27 @@ final class EditMode {
         BuildRequest next = resized(d, delta);
         if (next.equals(request)) {
             clearGhost();
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit(describe(request) + " — тяните дальше"));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit(describe(request) + " — тяните дальше"), true);
             return;
         }
         Optional<BuildRequest.Planned> p = next.plan(available(mc));
         if (p.isEmpty() || p.get().plan() == null) {
             clearGhost();
             String why = p.map(x -> x.validation().issues().isEmpty() ? "" : ": " + x.validation().issues().get(0).message()).orElse("");
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Так дом не строится" + why));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Так дом не строится" + why), true);
             return;
         }
         showGhost(mc, next, p.get(), placed(d, planned.plan(), p.get().plan()));
         // поправки проверки (предел этажей, ширины) видны сразу, иначе кажется, что дом «не тянется»
         String note = p.get().validation().issues().isEmpty() ? "" : " (" + p.get().validation().issues().get(0).message() + ")";
-        mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit(describe(request) + " → " + describe(next) + note + ". Отпустите — перестроить"));
+        mc.player.displayClientMessage(dev.anti.lang.Lang.lit(describe(request) + " → " + describe(next) + note + ". Отпустите — перестроить"), true);
     }
 
     /** Движение: тот же план на сдвинутом месте; голограмма садится на рельеф там, куда дом переедет. */
     private static void previewMove(Minecraft mc) {
         if (delta == 0) {
             clearGhost();
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Тяните стрелку — дом переедет"));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Тяните стрелку — дом переедет"), true);
             return;
         }
         Stretch.Dir d = dragging.dir();
@@ -528,12 +527,12 @@ final class EditMode {
         int bottom = where.origin(planned.plan()).y();
         if (bottom < mc.level.getMinY() || bottom + planned.plan().sizeY() > mc.level.getMaxY() + 1) {
             clearGhost();
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Дальше дом выходит за высоту мира"));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Дальше дом выходит за высоту мира"), true);
             return;
         }
         showGhost(mc, request, planned, where);
-        mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Сдвиг: " + Math.abs(step) + " блок(а) " + way(d.axis, Integer.signum(step))
-                + ". Отпустите — перенести"));
+        mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Сдвиг: " + Math.abs(step) + " блок(а) " + way(d.axis, Integer.signum(step))
+                + ". Отпустите — перенести"), true);
     }
 
     /** Куда сдвиг по оси: ось и знак — в стороны света, вверх или вниз. */
@@ -554,12 +553,12 @@ final class EditMode {
         PartEdit.Result r = PartEdit.stretch(request, placement, planned, part.get(), dragging.dir(), delta, available(mc));
         if (!r.ok()) {
             clearGhost();
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit(r.error()));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit(r.error()), true);
             return;
         }
         showGhost(mc, r.request(), r.planned(), r.placement());
-        mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit((delta > 0 ? "Часть растёт на " : "Часть срезается на ") + Math.abs(delta)
-                + " блок(а). Отпустите — перестроить"));
+        mc.player.displayClientMessage(dev.anti.lang.Lang.lit((delta > 0 ? "Часть растёт на " : "Часть срезается на ") + Math.abs(delta)
+                + " блок(а). Отпустите — перестроить"), true);
     }
 
     private static void showGhost(Minecraft mc, BuildRequest next, BuildRequest.Planned p, Placement where) {
@@ -761,7 +760,7 @@ final class EditMode {
             mc.player.connection.sendCommand(next.text() + " at=" + placement.text() + " replace=" + houseId);
             request = next;
             awaitingRebuild = true;
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Перекрёсток перестраивается: " + dev.anti.menu.MenuLabels.of(kindNext)));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Перекрёсток перестраивается: " + dev.anti.menu.MenuLabels.of(kindNext)), true);
             return;
         }
         // середина конца со стороны знака: по ней ищем, что примыкает, и к ней пристраиваем
@@ -782,7 +781,7 @@ final class EditMode {
             BuildRequest road = joined(request.withoutOption("junction").withoutOption("end").withDepth(NEW_ROAD));
             Optional<BuildRequest.Planned> p = road.plan(available(mc));
             if (p.isEmpty() || p.get().plan() == null) {
-                mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Дорога с такими параметрами не строится"));
+                mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Дорога с такими параметрами не строится"), true);
                 return;
             }
             BuildingPlan plan = p.get().plan();
@@ -797,7 +796,7 @@ final class EditMode {
                 default -> Placement.withOrigin(j[0] - len - m, crossZ - m, jy, Facing.WEST, plan);
             };
             mc.player.connection.sendCommand(road.text() + " at=" + at.text());
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Дорога строится: " + len + " блоков. Выделите её ЛКМ, чтобы тянуть"));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Дорога строится: " + len + " блоков. Выделите её ЛКМ, чтобы тянуть"), true);
             return;
         }
         // у дороги «+» — перекрёсток: его рукав продолжает дорогу. Всегда крестовой: конец дороги из меню (end=dead_end, t)
@@ -805,7 +804,7 @@ final class EditMode {
         BuildRequest cross = joined(request.withoutOption("end").withOption("junction", "true").withDepth(InfraOptions.ARM));
         Optional<BuildRequest.Planned> p = cross.plan(available(mc));
         if (p.isEmpty() || p.get().plan() == null) {
-            mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Перекрёсток с такими параметрами не строится"));
+            mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Перекрёсток с такими параметрами не строится"), true);
             return;
         }
         BuildingPlan plan = p.get().plan();
@@ -821,7 +820,7 @@ final class EditMode {
             default -> Placement.withOrigin(j[0] - wj - m, crossZ - arm - m, jy, Facing.WEST, plan);
         };
         mc.player.connection.sendCommand(cross.text() + " at=" + at.text());
-        mc.player.sendOverlayMessage(dev.anti.lang.Lang.lit("Перекрёсток строится. Выделите его ЛКМ: у него свои «+» и «−»"));
+        mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Перекрёсток строится. Выделите его ЛКМ: у него свои «+» и «−»"), true);
     }
 
     /** Пристройка «+» на рельефе встаёт от стыка (ближний конец вровень с этой дорогой); «как есть» так и остаётся. */
@@ -1053,11 +1052,11 @@ final class EditMode {
     }
 
     /** Рамка дома, часть, превью перестройки (голограмма), стрелки и знаки перекрёстка. */
-    static void render(LevelRenderContext ctx) {
+    static void render(WorldRenderContext ctx) {
         if (!on || kind == Kind.NONE) {
             return;
         }
-        Vec3 cam = ctx.levelState().cameraRenderState.pos;
+        Vec3 cam = ctx.worldState().cameraRenderState.pos;
         Pos[] house = houseBox();
         if (house != null) {
             box(ctx, cam, house[0], house[1], 0, BOX_LINE, 0.03f);
@@ -1089,7 +1088,7 @@ final class EditMode {
     }
 
     /** Золотой «+» или «−» (брус поперёк дороги и у «+» вертикальный) или кубик с точками. */
-    private static void glyph(LevelRenderContext ctx, Vec3 cam, Sign s, int color) {
+    private static void glyph(WorldRenderContext ctx, Vec3 cam, Sign s, int color) {
         Vec3 c = s.center();
         if (s.what() == '?') {
             double r = 1.1;
@@ -1121,26 +1120,26 @@ final class EditMode {
         }
     }
 
-    private static void solid(LevelRenderContext ctx, Vec3 cam, double x0, double y0, double z0, double x1, double y1, double z1, int color) {
-        PoseStack poses = ctx.poseStack();
+    private static void solid(WorldRenderContext ctx, Vec3 cam, double x0, double y0, double z0, double x1, double y1, double z1, int color) {
+        PoseStack poses = ctx.matrices();
         poses.pushPose();
         poses.translate(x0 - cam.x, y0 - cam.y, z0 - cam.z);
         float w = (float) (x1 - x0), h = (float) (y1 - y0), l = (float) (z1 - z0);
         int fill = (color & 0x00FFFFFF) | 0xE0000000;
-        ctx.submitNodeCollector().submitCustomGeometry(poses, RenderTypes.debugQuads(), (pose, out) -> faces(pose, out, w, h, l, fill));
-        ctx.submitNodeCollector().submitCustomGeometry(poses, RenderTypes.linesTranslucent(), (pose, out) -> edges(pose, out, w, h, l, 0xFF805000));
+        WorldGeometry.draw(ctx, poses, RenderTypes.debugQuads(), (pose, out) -> faces(pose, out, w, h, l, fill));
+        WorldGeometry.draw(ctx, poses, RenderTypes.linesTranslucent(), (pose, out) -> edges(pose, out, w, h, l, 0xFF805000));
         poses.popPose();
     }
 
     /** Стрелка: древко линией и головка кубом; shift — насколько её утянули. */
-    private static void arrow(LevelRenderContext ctx, Vec3 cam, Handle h, double shift, int color) {
+    private static void arrow(WorldRenderContext ctx, Vec3 cam, Handle h, double shift, int color) {
         Vec3 a = h.base();
         Vec3 c = h.head(shift);
-        PoseStack poses = ctx.poseStack();
+        PoseStack poses = ctx.matrices();
         poses.pushPose();
         poses.translate(a.x - cam.x, a.y - cam.y, a.z - cam.z);
         float ex = (float) (c.x - a.x), ey = (float) (c.y - a.y), ez = (float) (c.z - a.z);
-        ctx.submitNodeCollector().submitCustomGeometry(poses, RenderTypes.lines(), (pose, out) -> {
+        WorldGeometry.draw(ctx, poses, RenderTypes.lines(), (pose, out) -> {
             out.addVertex(pose, 0, 0, 0).setColor(color).setNormal(pose, ex, ey, ez).setLineWidth(4f);
             out.addVertex(pose, ex, ey, ez).setColor(color).setNormal(pose, ex, ey, ez).setLineWidth(4f);
         });
@@ -1149,23 +1148,23 @@ final class EditMode {
         poses.pushPose();
         poses.translate(c.x - r - cam.x, c.y - r - cam.y, c.z - r - cam.z);
         int fill = (color & 0x00FFFFFF) | 0xC0000000;
-        ctx.submitNodeCollector().submitCustomGeometry(poses, RenderTypes.debugQuads(), (pose, out) -> faces(pose, out, 2 * r, 2 * r, 2 * r, fill));
-        ctx.submitNodeCollector().submitCustomGeometry(poses, RenderTypes.linesTranslucent(), (pose, out) -> edges(pose, out, 2 * r, 2 * r, 2 * r, color));
+        WorldGeometry.draw(ctx, poses, RenderTypes.debugQuads(), (pose, out) -> faces(pose, out, 2 * r, 2 * r, 2 * r, fill));
+        WorldGeometry.draw(ctx, poses, RenderTypes.linesTranslucent(), (pose, out) -> edges(pose, out, 2 * r, 2 * r, 2 * r, color));
         poses.popPose();
     }
 
     /** Коробка от min до max включительно, чуть шире блоков (pad), чтобы не сливалась с ними. */
-    private static void box(LevelRenderContext ctx, Vec3 cam, Pos min, Pos max, int face, int line, float pad) {
-        PoseStack poses = ctx.poseStack();
+    private static void box(WorldRenderContext ctx, Vec3 cam, Pos min, Pos max, int face, int line, float pad) {
+        PoseStack poses = ctx.matrices();
         poses.pushPose();
         poses.translate(min.x() - pad - cam.x, min.y() - pad - cam.y, min.z() - pad - cam.z);
         float w = max.x() - min.x() + 1 + 2 * pad;
         float h = max.y() - min.y() + 1 + 2 * pad;
         float l = max.z() - min.z() + 1 + 2 * pad;
         if ((face >>> 24) != 0) {
-            ctx.submitNodeCollector().submitCustomGeometry(poses, RenderTypes.debugQuads(), (pose, out) -> faces(pose, out, w, h, l, face));
+            WorldGeometry.draw(ctx, poses, RenderTypes.debugQuads(), (pose, out) -> faces(pose, out, w, h, l, face));
         }
-        ctx.submitNodeCollector().submitCustomGeometry(poses, RenderTypes.linesTranslucent(), (pose, out) -> edges(pose, out, w, h, l, line));
+        WorldGeometry.draw(ctx, poses, RenderTypes.linesTranslucent(), (pose, out) -> edges(pose, out, w, h, l, line));
         poses.popPose();
     }
 
@@ -1194,9 +1193,9 @@ final class EditMode {
     }
 
     /** Панель инструментов вверху экрана: активный — подсвечен; под ней — клавиши. */
-    static void hud(GuiGraphicsExtractor ctx, DeltaTracker delta) {
+    static void hud(GuiGraphics ctx) {
         Minecraft mc = Minecraft.getInstance();
-        if (!on || mc.player == null || mc.gui.screen() != null) {
+        if (!on || mc.player == null || mc.screen != null) {
             return;
         }
         var font = mc.font;
@@ -1215,10 +1214,10 @@ final class EditMode {
             if (active) {
                 ctx.fill(x, y + 15, x + w, y + 16, 0xFFFFE080);
             }
-            ctx.text(font, dev.anti.lang.Lang.tr(t.label), x + pad, y + 4, active ? 0xFF000000 : 0xFFE0E0E0, false);
+            ctx.drawString(font, dev.anti.lang.Lang.tr(t.label), x + pad, y + 4, active ? 0xFF000000 : 0xFFE0E0E0, false);
             x += w + gap;
         }
-        ctx.text(font, dev.anti.lang.Lang.tr(keys), (ctx.guiWidth() - font.width(dev.anti.lang.Lang.tr(keys))) / 2, y + 20, 0xFFB0B0B0, true);
+        ctx.drawString(font, dev.anti.lang.Lang.tr(keys), (ctx.guiWidth() - font.width(dev.anti.lang.Lang.tr(keys))) / 2, y + 20, 0xFFB0B0B0, true);
         crosshair(ctx, mc);
     }
 
@@ -1227,7 +1226,7 @@ final class EditMode {
      * в центре. В покое рамка неподвижна и светится сиреневым цветом мода; когда прицел на ручке или знаке, уголки
      * сжимаются и белеют, а при перетаскивании становятся золотыми.
      */
-    private static void crosshair(GuiGraphicsExtractor ctx, Minecraft mc) {
+    private static void crosshair(GuiGraphics ctx, Minecraft mc) {
         int cx = ctx.guiWidth() / 2;
         int cy = ctx.guiHeight() / 2;
         boolean grabbing = dragging != null;

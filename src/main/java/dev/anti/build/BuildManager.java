@@ -526,7 +526,7 @@ public final class BuildManager {
                     int i = total - 1 - index++;
                     BlockOp op = ops.get(i);
                     int x = op.pos().x(), z = op.pos().z();
-                    long chunk = ChunkPos.pack(x >> 4, z >> 4);
+                    long chunk = ChunkPos.asLong(x >> 4, z >> 4);
                     if (chunk != lastChunk) {
                         lastChunk = chunk;
                         chunkReady = world.hasChunk(x >> 4, z >> 4);
@@ -554,7 +554,7 @@ public final class BuildManager {
                 return;
             }
             if (entities != null) {
-                BuildJob.discard(world, entities, area);
+                BuildJob.discard(world, entities);
             }
             ended = true;
         }

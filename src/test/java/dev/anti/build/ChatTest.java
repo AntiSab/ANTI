@@ -11,6 +11,12 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class ChatTest {
 
+    @org.junit.jupiter.api.BeforeAll
+    static void bootstrap() {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+    }
+
     @Test
     void numbersAreGroupedWithNonBreakingSpace() {
         assertEquals("0", Chat.group(0));

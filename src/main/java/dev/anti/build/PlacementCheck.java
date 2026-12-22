@@ -52,7 +52,7 @@ public final class PlacementCheck {
                 outOfWorld++;
                 continue;
             }
-            long key = ChunkPos.pack(x >> 4, z >> 4);
+            long key = ChunkPos.asLong(x >> 4, z >> 4);
             if (!cached || key != cachedKey) {
                 cached = true;
                 cachedKey = key;
@@ -100,7 +100,11 @@ public final class PlacementCheck {
                 || state.is(BlockTags.STONE_ORE_REPLACEABLES)
                 || state.is(BlockTags.DEEPSLATE_ORE_REPLACEABLES)
                 // руды (уголь, медь, железо… и глубинносланцевые) и сырые блоки рудных жил: без них в срезе холма торчат руды
-                || state.is(BlockTags.ORES)
+                || state.is(BlockTags.COAL_ORES) || state.is(BlockTags.COPPER_ORES)
+                || state.is(BlockTags.IRON_ORES) || state.is(BlockTags.GOLD_ORES)
+                || state.is(BlockTags.REDSTONE_ORES) || state.is(BlockTags.LAPIS_ORES)
+                || state.is(BlockTags.DIAMOND_ORES) || state.is(BlockTags.EMERALD_ORES)
+                || state.is(Blocks.NETHER_QUARTZ_ORE) || state.is(Blocks.ANCIENT_DEBRIS)
                 || state.is(Blocks.RAW_IRON_BLOCK) || state.is(Blocks.RAW_COPPER_BLOCK)
                 || state.is(Blocks.MOSS_BLOCK) || state.is(Blocks.CLAY)
                 || vegetation(state);

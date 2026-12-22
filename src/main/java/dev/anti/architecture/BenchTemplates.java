@@ -129,16 +129,10 @@ final class BenchTemplates {
             }
         }
         // подушки (сущности, как в образце); у кресел и диванов под подушкой бывают кнопки
-        boolean cushions = style.cushions();
         boolean buttons = t.buttons() && style.buttons();
         for (int a : t.seats()) {
             if (buttons) {
                 put(g, a, 0, t.width(), off, x, z, y, along, tAlong, forward, Role.BENCH_BUTTON, back, Variant.NONE, key, 0);
-            }
-            if (cushions) {
-                // отметка подушки — клетка над сиденьем; маска — высота подушки над полом сиденья (1/16 блока)
-                put(g, a, 0, t.width(), off, x, z, y + 1, along, tAlong, forward, Role.CUSHION, back, Variant.NONE, key,
-                        t.cushionY() + (buttons ? 2 : 0));
             }
         }
     }

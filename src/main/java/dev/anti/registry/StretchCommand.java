@@ -16,11 +16,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.decoration.Cushion;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -114,7 +112,6 @@ final class StretchCommand {
         }
 
         Stretch.Dir d = dir.get();
-        moveCushions(level, min, max, d, result);
         List<BlockOp> ops = new ArrayList<>(result.changes().size());
         BlockState[] placed = new BlockState[result.changes().size()];
         BlockState[] original = new BlockState[result.changes().size()];
@@ -135,33 +132,6 @@ final class StretchCommand {
                 .append(Chat.hint(" · ")).append(Chat.cmd("/anti undo", "отменить"));
         src.sendSuccess(() -> done, false);
         return 1;
-    }
-
-    /** Подушки в хвосте едут вместе с ним, в вырезанной части исчезают. */
-    private static void moveCushions(ServerLevel level, Pos min, Pos max, Stretch.Dir d, Stretch.Result<BlockState> r) {
-        int[] lo = {Math.min(min.x(), max.x()), Math.min(min.y(), max.y()), Math.min(min.z(), max.z())};
-        int[] hi = {Math.max(min.x(), max.x()), Math.max(min.y(), max.y()), Math.max(min.z(), max.z())};
-        if (r.cutFrom() * d.sign <= r.cutTo() * d.sign) {
-            for (Cushion c : level.getEntitiesOfClass(Cushion.class, box(lo, hi, d.axis, r.cutFrom(), r.cutTo()))) {
-                c.discard();
-            }
-        }
-        if (r.tailFrom() * d.sign > r.tailTo() * d.sign) {
-            return;
-        }
-        int[] shift = new int[3];
-        shift[d.axis] = r.shift() * d.sign;
-        for (Cushion c : level.getEntitiesOfClass(Cushion.class, box(lo, hi, d.axis, r.tailFrom(), r.tailTo()))) {
-            c.snapTo(c.getX() + shift[0], c.getY() + shift[1], c.getZ() + shift[2], c.getYRot(), c.getXRot());
-        }
-    }
-
-    private static AABB box(int[] lo, int[] hi, int axis, int from, int to) {
-        int[] l = lo.clone();
-        int[] h = hi.clone();
-        l[axis] = Math.min(from, to);
-        h[axis] = Math.max(from, to);
-        return new AABB(l[0], l[1], l[2], h[0] + 1, h[1] + 1, h[2] + 1);
     }
 
     private static String side(Stretch.Dir d) {

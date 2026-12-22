@@ -8,12 +8,10 @@ import dev.anti.core.Role;
 import dev.anti.core.Variant;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.decoration.Cushion;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -79,7 +77,7 @@ public final class HouseRemoval {
             BlockPos pos = new BlockPos(p.x(), p.y(), p.z());
             // чанк ищем только при смене чанка: клетки идут подряд, а мир посреди сноса не меняется
             int cx = p.x() >> 4, cz = p.z() >> 4;
-            long chunk = ChunkPos.pack(cx, cz);
+            long chunk = ChunkPos.asLong(cx, cz);
             if (chunk != lastChunkKey) {
                 lastChunkKey = chunk;
                 chunkLoaded = level.hasChunk(cx, cz);
@@ -96,10 +94,6 @@ public final class HouseRemoval {
             ops.add(new BlockOp(p, Role.STRUCTURE, Facing.NORTH, Variant.NONE));
             placed.add(next);
             original.add(now);
-        }
-        for (Cushion c : level.getEntitiesOfClass(Cushion.class, new AABB(house.min().x(), house.min().y(), house.min().z(),
-                house.max().x() + 1, house.max().y() + 2, house.max().z() + 1))) {
-            c.discard();
         }
         for (int i = 0; i < ops.size(); i++) {
             Pos p = ops.get(i).pos();

@@ -57,12 +57,11 @@ final class BlockTextures {
         if (id == null) {
             return null;
         }
-        var block = BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
+        var block = dev.anti.build.BlockCompatibility.find(blockId).orElse(null);
         if (block == null) {
             return null;
         }
-        TextureAtlasSprite sprite = client.getModelManager().getBlockStateModelSet()
-                .getParticleMaterial(block.defaultBlockState()).sprite();
+        TextureAtlasSprite sprite = client.getModelManager().getBlockModelShaper().getParticleIcon(block.defaultBlockState());
         SpriteContents contents = sprite.contents();
         // Для блока без смоделированной частицы атлас отдаёт missingno — непрозрачную розово-чёрную
         // шахматку (MissingTextureAtlasSprite.java:26-29), а не null. Ваниль тоже сверяется с этим
@@ -74,7 +73,7 @@ final class BlockTextures {
         // После перезагрузки атласа спрайты прошлого поколения закрываются (TextureAtlas#clearTextureData
         // -> SpriteContents#close -> NativeImage#close), и чтение освобождённого изображения бросает
         // IllegalStateException("Image is not allocated").
-        if (image == null || image.isClosed()) {
+        if (image == null) {
             return null;
         }
         // Размер КАДРА спрайта, а не изображения: у анимированных текстур originalImage — это весь лист

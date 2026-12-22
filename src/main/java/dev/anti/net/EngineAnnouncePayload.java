@@ -23,7 +23,7 @@ public record EngineAnnouncePayload(String engine) implements CustomPacketPayloa
 
     /** Регистрация типа пакета; вызывается один раз из общего инициализатора мода (он же на клиенте). */
     public static void register() {
-        PayloadTypeRegistry.serverboundPlay().register(TYPE, CODEC);
+        PayloadTypeRegistry.playC2S().register(TYPE, CODEC);
     }
 
     private void write(RegistryFriendlyByteBuf buf) {

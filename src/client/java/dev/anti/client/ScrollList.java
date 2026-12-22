@@ -1,14 +1,14 @@
 package dev.anti.client;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.List;
 
 /** Простой прокручиваемый список со ступенчатым выбором: без зависимости от виджетов списков Minecraft. */
 final class ScrollList<T> {
     interface Row<T> {
-        void draw(GuiGraphicsExtractor ctx, Font font, T item, int x, int y, int w, int h,
+        void draw(GuiGraphics ctx, Font font, T item, int x, int y, int w, int h,
                   boolean selected, boolean hovered, int mouseX, int mouseY);
     }
 
@@ -94,7 +94,7 @@ final class ScrollList<T> {
         return i >= 0 && i < items.size() ? i : -1;
     }
 
-    void render(GuiGraphicsExtractor ctx, Font font, int mouseX, int mouseY) {
+    void render(GuiGraphics ctx, Font font, int mouseX, int mouseY) {
         ctx.fill(x, y, x + w, y + h, 0x88000000);
         ctx.enableScissor(x, y, x + w, y + h);
         int hover = indexAt(mouseX, mouseY);

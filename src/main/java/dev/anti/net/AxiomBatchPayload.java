@@ -38,7 +38,7 @@ public record AxiomBatchPayload(long job, int seq, int total, List<String> palet
 
     /** Регистрация типа пакета; вызывается один раз из общего инициализатора мода (он же на клиенте). */
     public static void register() {
-        PayloadTypeRegistry.clientboundPlay().register(TYPE, CODEC);
+        PayloadTypeRegistry.playS2C().register(TYPE, CODEC);
     }
 
     private void write(RegistryFriendlyByteBuf buf) {

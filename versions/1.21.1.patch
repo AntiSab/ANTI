@@ -1,0 +1,1100 @@
+--- a/client/java/dev/anti/client/AntiClient.java
++++ b/client/java/dev/anti/client/AntiClient.java
+@@ -5,13 +5,13 @@
+ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
++import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
++import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+ import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+ import net.minecraft.client.KeyMapping;
+ import dev.anti.net.HouseInfoPayload;
+-import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceLocation;
+ import net.minecraft.world.InteractionResult;
+ import com.mojang.blaze3d.platform.InputConstants;
+ 
+@@ -21,8 +21,7 @@
+  */
+ public final class AntiClient implements ClientModInitializer {
+     /** Категория в списке управления;регистрируется ровно один раз. */
+-    private static final KeyMapping.Category CATEGORY =
+-            KeyMapping.Category.register(Identifier.fromNamespaceAndPath("anti", "category"));
++    private static final String CATEGORY = "key.categories.anti";
+     @Override
+     public void onInitializeClient() {
+         KeyMapping openMenu = key("menu", InputConstants.KEY_K);
+@@ -113,15 +112,15 @@
+                 Holograms.toggleSnap(client);
+             }
+             while (build.consumeClick()) {
+-                Holograms.build(client, client.hasShiftDown());
++                Holograms.build(client, net.minecraft.client.gui.screens.Screen.hasShiftDown());
+             }
+             while (remove.consumeClick()) {
+-                Holograms.remove(client, client.hasShiftDown());
++                Holograms.remove(client, net.minecraft.client.gui.screens.Screen.hasShiftDown());
+             }
+         });
+         WorldRenderEvents.AFTER_ENTITIES.register(Holograms::render);
+         WorldRenderEvents.AFTER_ENTITIES.register(EditMode::render);
+-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("anti", "editor_tools"), (graphics, tick) -> EditMode.hud(graphics));
++        HudRenderCallback.EVENT.register((graphics, tick) -> EditMode.hud(graphics));
+         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+             Holograms.clear();
+             EditMode.reset();
+--- a/client/java/dev/anti/client/AxiomBridge.java
++++ b/client/java/dev/anti/client/AxiomBridge.java
+@@ -104,7 +104,7 @@
+ 
+         private static BlockState parse(String text) {
+             try {
+-                return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, text, false).blockState();
++                return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), text, false).blockState();
+             } catch (CommandSyntaxException e) {
+                 throw new IllegalArgumentException("состояние «" + text + "» не разобрано: " + e.getMessage(), e);
+             }
+--- a/client/java/dev/anti/client/BlockIcons.java
++++ b/client/java/dev/anti/client/BlockIcons.java
+@@ -5,7 +5,7 @@
+ import net.minecraft.client.gui.GuiGraphics;
+ import net.minecraft.world.item.ItemStack;
+ import net.minecraft.core.registries.BuiltInRegistries;
+-import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceLocation;
+ 
+ import java.util.Optional;
+ 
+--- a/client/java/dev/anti/client/BlockTextures.java
++++ b/client/java/dev/anti/client/BlockTextures.java
+@@ -8,7 +8,7 @@
+ import net.minecraft.client.renderer.texture.SpriteContents;
+ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+ import net.minecraft.core.registries.BuiltInRegistries;
+-import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceLocation;
+ 
+ /**
+  * Пиксели текстур блоков для предпросмотра: берёт частицу блока (его характерную текстуру) из атласа
+@@ -53,7 +53,7 @@
+     }
+ 
+     private static int[] textureOf(Minecraft client, String blockId) throws ReflectiveOperationException {
+-        Identifier id = Identifier.tryParse(blockId);
++        ResourceLocation id = ResourceLocation.tryParse(blockId);
+         if (id == null) {
+             return null;
+         }
+@@ -83,7 +83,8 @@
+         int[] pixels = new int[SIZE * SIZE];
+         for (int py = 0; py < SIZE; py++) {
+             for (int px = 0; px < SIZE; px++) {
+-                pixels[py * SIZE + px] = image.getPixel(Math.min(iw - 1, px * iw / SIZE), Math.min(ih - 1, py * ih / SIZE));
++                int abgr = image.getPixelRGBA(Math.min(iw - 1, px * iw / SIZE), Math.min(ih - 1, py * ih / SIZE));
++                pixels[py * SIZE + px] = (abgr & 0xFF00FF00) | ((abgr >> 16) & 0xFF) | ((abgr & 0xFF) << 16);
+             }
+         }
+         return pixels;
+--- a/client/java/dev/anti/client/BuilderScreen.java
++++ b/client/java/dev/anti/client/BuilderScreen.java
+@@ -40,11 +40,9 @@
+ import net.minecraft.client.gui.narration.NarrationElementOutput;
+ import net.minecraft.client.gui.screens.ConfirmLinkScreen;
+ import net.minecraft.client.gui.screens.Screen;
+-import net.minecraft.client.input.MouseButtonEvent;
+ import net.minecraft.core.registries.BuiltInRegistries;
+ import net.minecraft.network.chat.Component;
+-import net.minecraft.resources.Identifier;
+-import net.minecraft.server.permissions.Permissions;
++import net.minecraft.resources.ResourceLocation;
+ import net.minecraft.util.FormattedCharSequence;
+ 
+ import dev.anti.client.Theme.ThemedButton;
+@@ -907,8 +905,8 @@
+         if (minecraft == null || minecraft.level == null || minecraft.player == null) {
+             return 256;
+         }
+-        // getHeight()/getMinY() дают ту же исключительнюю верхнюю границу, что getTopY() в 1.21.1.
+-        return minecraft.level.getMinY() + minecraft.level.getHeight() - (minecraft.player.getBlockY() - 2);
++        // getHeight()/getMinBuildHeight() дают ту же исключительнюю верхнюю границу, что getTopY() в 1.21.1.
++        return minecraft.level.getMinBuildHeight() + minecraft.level.getHeight() - (minecraft.player.getBlockY() - 2);
+     }
+ 
+     /** Пересчёт в фоне: устаревшие снимки планера отбрасываются, поэтому перетаскивание ползунка не копит работу. */
+@@ -971,7 +969,7 @@
+                 if (role == Role.AIR) {
+                     continue;
+                 }
+-                Identifier identifier = Identifier.tryParse(palette.candidateBlocks(role).iterator().next());
++                ResourceLocation identifier = ResourceLocation.tryParse(palette.candidateBlocks(role).iterator().next());
+                 if (identifier == null) {
+                     continue;
+                 }
+@@ -1037,7 +1035,7 @@
+ 
+     private boolean hasPermission() {
+         return minecraft != null && minecraft.player != null
+-                && minecraft.player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
++                && minecraft.player.hasPermissions(2);
+     }
+ 
+     /** Меню не отпускает некорректную схему: причины перечислены в самом меню, в чате — только знак. */
+@@ -1138,36 +1136,36 @@
+     }
+ 
+     @Override
+-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
++    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+         if (radial != null) {
+             RadialMenu menu = radial;
+             radial = null;
+-            if (event.button() == ScrollList.PRIMARY_BUTTON) {
+-                menu.click(event.x(), event.y());
++            if (button == ScrollList.PRIMARY_BUTTON) {
++                menu.click(mouseX, mouseY);
+             }
+             if (minecraft != null) {
+                 menu.close(minecraft);
+             }
+             return true;
+         }
+-        if (renderer != null && event.button() == ScrollList.PRIMARY_BUTTON && inPreview(event.x(), event.y())) {
++        if (renderer != null && button == ScrollList.PRIMARY_BUTTON && inPreview(mouseX, mouseY)) {
+             draggingPreview = true;
+             return true;
+         }
+-        return super.mouseClicked(event, doubleClick);
++        return super.mouseClicked(mouseX, mouseY, button);
+     }
+ 
+     @Override
+-    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+-        if (radial != null && event.isEscape()) {
++    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
++        if (radial != null && keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+             closeRadial();
+             return true;
+         }
+-        return super.keyPressed(event);
++        return super.keyPressed(keyCode, scanCode, modifiers);
+     }
+ 
+     @Override
+-    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
++    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+         if (radial != null) {
+             return true;
+         }
+@@ -1177,13 +1175,13 @@
+             dirty3d = true;
+             return true;
+         }
+-        return super.mouseDragged(event, deltaX, deltaY);
++        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+     }
+ 
+     @Override
+-    public boolean mouseReleased(MouseButtonEvent event) {
++    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+         draggingPreview = false;
+-        return super.mouseReleased(event);
++        return super.mouseReleased(mouseX, mouseY, button);
+     }
+ 
+     /**
+@@ -1394,7 +1392,7 @@
+         }
+ 
+         @Override
+-        public void onClick(MouseButtonEvent event, boolean doubleClick) {
++        public void onClick(double mouseX, double mouseY) {
+             checked = !checked;
+             onChange.accept(checked);
+         }
+--- a/client/java/dev/anti/client/EditMode.java
++++ b/client/java/dev/anti/client/EditMode.java
+@@ -18,10 +18,10 @@
+ import dev.anti.net.HouseInfoPayload;
+ import com.mojang.blaze3d.vertex.PoseStack;
+ import com.mojang.blaze3d.vertex.VertexConsumer;
+-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
++import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.GuiGraphics;
+-import net.minecraft.client.renderer.rendertype.RenderTypes;
++import net.minecraft.client.renderer.RenderType;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.world.InteractionResult;
+@@ -220,7 +220,7 @@
+         Optional<BuildRequest> req = info.id() > 0 ? BuildRequest.parse(info.command()) : Optional.empty();
+         Optional<Placement> at = info.id() > 0 ? Placement.parse(info.at()) : Optional.empty();
+         Optional<BuildRequest.Planned> plan = req.isPresent() && at.isPresent()
+-                ? req.get().plan(mc.level.getMaxY() + 1 - at.get().groundY()) : Optional.empty();
++                ? req.get().plan(mc.level.getMaxBuildHeight() - at.get().groundY()) : Optional.empty();
+         if (plan.isPresent() && plan.get().plan() != null) {
+             kind = Kind.KNOWN;
+             houseId = info.id();
+@@ -525,7 +525,7 @@
+         int step = d.sign * delta;
+         Placement where = placement.moved(d.axis == 0 ? step : 0, d.axis == 1 ? step : 0, d.axis == 2 ? step : 0);
+         int bottom = where.origin(planned.plan()).y();
+-        if (bottom < mc.level.getMinY() || bottom + planned.plan().sizeY() > mc.level.getMaxY() + 1) {
++        if (bottom < mc.level.getMinBuildHeight() || bottom + planned.plan().sizeY() > mc.level.getMaxBuildHeight()) {
+             clearGhost();
+             mc.player.displayClientMessage(dev.anti.lang.Lang.lit("Дальше дом выходит за высоту мира"), true);
+             return;
+@@ -573,7 +573,7 @@
+     }
+ 
+     private static int available(Minecraft mc) {
+-        return mc.level.getMaxY() + 1 - placement.groundY();
++        return mc.level.getMaxBuildHeight() - placement.groundY();
+     }
+ 
+     private static void commit(Minecraft mc) {
+@@ -1056,7 +1056,7 @@
+         if (!on || kind == Kind.NONE) {
+             return;
+         }
+-        Vec3 cam = ctx.worldState().cameraRenderState.pos;
++        Vec3 cam = ctx.camera().getPosition();
+         Pos[] house = houseBox();
+         if (house != null) {
+             box(ctx, cam, house[0], house[1], 0, BOX_LINE, 0.03f);
+@@ -1121,13 +1121,13 @@
+     }
+ 
+     private static void solid(WorldRenderContext ctx, Vec3 cam, double x0, double y0, double z0, double x1, double y1, double z1, int color) {
+-        PoseStack poses = ctx.matrices();
++        PoseStack poses = ctx.matrixStack();
+         poses.pushPose();
+         poses.translate(x0 - cam.x, y0 - cam.y, z0 - cam.z);
+         float w = (float) (x1 - x0), h = (float) (y1 - y0), l = (float) (z1 - z0);
+         int fill = (color & 0x00FFFFFF) | 0xE0000000;
+-        WorldGeometry.draw(ctx, poses, RenderTypes.debugQuads(), (pose, out) -> faces(pose, out, w, h, l, fill));
+-        WorldGeometry.draw(ctx, poses, RenderTypes.linesTranslucent(), (pose, out) -> edges(pose, out, w, h, l, 0xFF805000));
++        WorldGeometry.draw(ctx, poses, RenderType.debugQuads(), (pose, out) -> faces(pose, out, w, h, l, fill));
++        WorldGeometry.draw(ctx, poses, RenderType.lines(), (pose, out) -> edges(pose, out, w, h, l, 0xFF805000));
+         poses.popPose();
+     }
+ 
+@@ -1135,36 +1135,36 @@
+     private static void arrow(WorldRenderContext ctx, Vec3 cam, Handle h, double shift, int color) {
+         Vec3 a = h.base();
+         Vec3 c = h.head(shift);
+-        PoseStack poses = ctx.matrices();
++        PoseStack poses = ctx.matrixStack();
+         poses.pushPose();
+         poses.translate(a.x - cam.x, a.y - cam.y, a.z - cam.z);
+         float ex = (float) (c.x - a.x), ey = (float) (c.y - a.y), ez = (float) (c.z - a.z);
+-        WorldGeometry.draw(ctx, poses, RenderTypes.lines(), (pose, out) -> {
+-            out.addVertex(pose, 0, 0, 0).setColor(color).setNormal(pose, ex, ey, ez).setLineWidth(4f);
+-            out.addVertex(pose, ex, ey, ez).setColor(color).setNormal(pose, ex, ey, ez).setLineWidth(4f);
++        WorldGeometry.draw(ctx, poses, RenderType.lines(), (pose, out) -> {
++            out.addVertex(pose, 0, 0, 0).setColor(color).setNormal(pose, ex, ey, ez);
++            out.addVertex(pose, ex, ey, ez).setColor(color).setNormal(pose, ex, ey, ez);
+         });
+         poses.popPose();
+         float r = (float) (HEAD / 2);
+         poses.pushPose();
+         poses.translate(c.x - r - cam.x, c.y - r - cam.y, c.z - r - cam.z);
+         int fill = (color & 0x00FFFFFF) | 0xC0000000;
+-        WorldGeometry.draw(ctx, poses, RenderTypes.debugQuads(), (pose, out) -> faces(pose, out, 2 * r, 2 * r, 2 * r, fill));
+-        WorldGeometry.draw(ctx, poses, RenderTypes.linesTranslucent(), (pose, out) -> edges(pose, out, 2 * r, 2 * r, 2 * r, color));
++        WorldGeometry.draw(ctx, poses, RenderType.debugQuads(), (pose, out) -> faces(pose, out, 2 * r, 2 * r, 2 * r, fill));
++        WorldGeometry.draw(ctx, poses, RenderType.lines(), (pose, out) -> edges(pose, out, 2 * r, 2 * r, 2 * r, color));
+         poses.popPose();
+     }
+ 
+     /** Коробка от min до max включительно, чуть шире блоков (pad), чтобы не сливалась с ними. */
+     private static void box(WorldRenderContext ctx, Vec3 cam, Pos min, Pos max, int face, int line, float pad) {
+-        PoseStack poses = ctx.matrices();
++        PoseStack poses = ctx.matrixStack();
+         poses.pushPose();
+         poses.translate(min.x() - pad - cam.x, min.y() - pad - cam.y, min.z() - pad - cam.z);
+         float w = max.x() - min.x() + 1 + 2 * pad;
+         float h = max.y() - min.y() + 1 + 2 * pad;
+         float l = max.z() - min.z() + 1 + 2 * pad;
+         if ((face >>> 24) != 0) {
+-            WorldGeometry.draw(ctx, poses, RenderTypes.debugQuads(), (pose, out) -> faces(pose, out, w, h, l, face));
+-        }
+-        WorldGeometry.draw(ctx, poses, RenderTypes.linesTranslucent(), (pose, out) -> edges(pose, out, w, h, l, line));
++            WorldGeometry.draw(ctx, poses, RenderType.debugQuads(), (pose, out) -> faces(pose, out, w, h, l, face));
++        }
++        WorldGeometry.draw(ctx, poses, RenderType.lines(), (pose, out) -> edges(pose, out, w, h, l, line));
+         poses.popPose();
+     }
+ 
+@@ -1187,8 +1187,8 @@
+                 {0, 0, 0, 0, 0, l}, {w, 0, 0, w, 0, l}, {0, h, 0, 0, h, l}, {w, h, 0, w, h, l}};
+         for (float[] s : e) {
+             float nx = s[3] - s[0], ny = s[4] - s[1], nz = s[5] - s[2];
+-            out.addVertex(pose, s[0], s[1], s[2]).setColor(c).setNormal(pose, nx, ny, nz).setLineWidth(2f);
+-            out.addVertex(pose, s[3], s[4], s[5]).setColor(c).setNormal(pose, nx, ny, nz).setLineWidth(2f);
++            out.addVertex(pose, s[0], s[1], s[2]).setColor(c).setNormal(pose, nx, ny, nz);
++            out.addVertex(pose, s[3], s[4], s[5]).setColor(c).setNormal(pose, nx, ny, nz);
+         }
+     }
+ 
+--- a/client/java/dev/anti/client/Holograms.java
++++ b/client/java/dev/anti/client/Holograms.java
+@@ -10,9 +10,9 @@
+ import dev.anti.core.Pos;
+ import com.mojang.blaze3d.vertex.PoseStack;
+ import com.mojang.blaze3d.vertex.VertexConsumer;
+-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
++import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+ import net.minecraft.client.Minecraft;
+-import net.minecraft.client.renderer.rendertype.RenderTypes;
++import net.minecraft.client.renderer.RenderType;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.world.phys.AABB;
+ import net.minecraft.world.phys.Vec3;
+@@ -157,7 +157,7 @@
+         }
+         var next = BuildRequest.parse(h.command)
+                 .map(r -> r.withOption("seed", SeedCode.format(SeedCode.random(ThreadLocalRandom.current()))));
+-        var planned = next.flatMap(r -> r.plan(mc.level.getMaxY() + 2 - h.placement().target().y()));
++        var planned = next.flatMap(r -> r.plan(mc.level.getMaxBuildHeight() + 1 - h.placement().target().y()));
+         if (next.isEmpty() || planned.isEmpty() || planned.get().plan() == null) {
+             return;
+         }
+@@ -297,8 +297,8 @@
+         if (ALL.isEmpty()) {
+             return;
+         }
+-        Vec3 cam = ctx.worldState().cameraRenderState.pos;
+-        PoseStack poses = ctx.matrices();
++        Vec3 cam = ctx.camera().getPosition();
++        PoseStack poses = ctx.matrixStack();
+         Hologram current = active();
+         HologramDetail detail = HologramDetail.current();
+         for (Hologram h : ALL) {
+@@ -318,7 +318,7 @@
+             ChunkGrid grid = ChunkGrid.around(current);
+             poses.pushPose();
+             poses.translate(grid.x0() - cam.x, grid.y() + 0.02 - cam.y, grid.z0() - cam.z); // чуть над землёй, чтобы не мерцала
+-            WorldGeometry.draw(ctx, poses, RenderTypes.linesTranslucent(),
++            WorldGeometry.draw(ctx, poses, RenderType.lines(),
+                     (pose, out) -> lines(grid.lines(), GRID_COLOR, GRID_WIDTH, pose, out));
+             poses.popPose();
+         }
+@@ -326,13 +326,13 @@
+ 
+     /** Сетка схемы: заливка граней и контур; ею же редактор F8 показывает дом, каким он станет. */
+     static void drawMesh(WorldRenderContext ctx, Vec3 cam, HologramMesh mesh, int face, int line) {
+-        PoseStack poses = ctx.matrices();
++        PoseStack poses = ctx.matrixStack();
+         poses.pushPose();
+         poses.translate(mesh.base.x() - cam.x, mesh.base.y() - cam.y, mesh.base.z() - cam.z);
+         if (mesh.faces.length > 0) {
+-            WorldGeometry.draw(ctx, poses, RenderTypes.debugQuads(), (pose, out) -> faces(mesh, face, pose, out));
+-        }
+-        WorldGeometry.draw(ctx, poses, RenderTypes.linesTranslucent(),
++            WorldGeometry.draw(ctx, poses, RenderType.debugQuads(), (pose, out) -> faces(mesh, face, pose, out));
++        }
++        WorldGeometry.draw(ctx, poses, RenderType.lines(),
+                 (pose, out) -> lines(mesh.lines, line, LINE_WIDTH, pose, out));
+         poses.popPose();
+     }
+@@ -350,8 +350,8 @@
+     private static void lines(float[] l, int color, float width, PoseStack.Pose pose, VertexConsumer out) {
+         for (int i = 0; i < l.length; i += 6) {
+             float nx = l[i + 3] - l[i], ny = l[i + 4] - l[i + 1], nz = l[i + 5] - l[i + 2];
+-            out.addVertex(pose, l[i], l[i + 1], l[i + 2]).setColor(color).setNormal(pose, nx, ny, nz).setLineWidth(width);
+-            out.addVertex(pose, l[i + 3], l[i + 4], l[i + 5]).setColor(color).setNormal(pose, nx, ny, nz).setLineWidth(width);
++            out.addVertex(pose, l[i], l[i + 1], l[i + 2]).setColor(color).setNormal(pose, nx, ny, nz);
++            out.addVertex(pose, l[i + 3], l[i + 4], l[i + 5]).setColor(color).setNormal(pose, nx, ny, nz);
+         }
+     }
+ 
+--- a/client/java/dev/anti/client/InfraPickerScreen.java
++++ b/client/java/dev/anti/client/InfraPickerScreen.java
+@@ -5,7 +5,6 @@
+ import net.minecraft.client.gui.components.Button;
+ import net.minecraft.client.gui.screens.Screen;
+ import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
+-import net.minecraft.client.input.MouseButtonEvent;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.world.level.block.Block;
+ 
+@@ -96,13 +95,13 @@
+         ctx.drawString(font, dev.anti.lang.Lang.lit(heading + ": двойной клик — выбрать."), 12, 12, 0xFFFFFFFF, false);
+         list.render(ctx, font, mouseX, mouseY);
+         if (tooltip != null) {
+-            ctx.setTooltipForNextFrame(font, font.split(tooltip, 150), DefaultTooltipPositioner.INSTANCE, mouseX, mouseY, true);
++            ctx.renderTooltip(font, font.split(tooltip, 150), DefaultTooltipPositioner.INSTANCE, mouseX, mouseY);
+         }
+     }
+ 
+     @Override
+-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+-        if (event.button() == ScrollList.PRIMARY_BUTTON && list.mouseClicked(event.x(), event.y())) {
++    public boolean mouseClicked(double mouseX, double mouseY, int button) {
++        if (button == ScrollList.PRIMARY_BUTTON && list.mouseClicked(mouseX, mouseY)) {
+             long now = System.currentTimeMillis();
+             if (list.selected == lastClickIndex && now - lastClickAt < 350) {
+                 choose();
+@@ -112,7 +111,7 @@
+             lastClickAt = now;
+             return true;
+         }
+-        return super.mouseClicked(event, doubleClick);
++        return super.mouseClicked(mouseX, mouseY, button);
+     }
+ 
+     @Override
+--- a/client/java/dev/anti/client/LibraryScreen.java
++++ b/client/java/dev/anti/client/LibraryScreen.java
+@@ -13,7 +13,6 @@
+ import net.minecraft.client.gui.GuiGraphics;
+ import net.minecraft.client.gui.components.EditBox;
+ import net.minecraft.client.gui.screens.Screen;
+-import net.minecraft.client.input.MouseButtonEvent;
+ import net.minecraft.network.chat.Component;
+ 
+ import java.io.IOException;
+@@ -224,9 +223,9 @@
+     // ---------- ввод ----------
+ 
+     @Override
+-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+-        if (event.button() == ScrollList.PRIMARY_BUTTON) {
+-            int index = houseAt(event.x(), event.y());
++    public boolean mouseClicked(double mouseX, double mouseY, int button) {
++        if (button == ScrollList.PRIMARY_BUTTON) {
++            int index = houseAt(mouseX, mouseY);
+             if (index >= 0) {
+                 Preset preset = houses.get(index);
+                 selectedFile = preset.fileName();
+@@ -246,7 +245,7 @@
+                 return true;
+             }
+         }
+-        return super.mouseClicked(event, doubleClick);
++        return super.mouseClicked(mouseX, mouseY, button);
+     }
+ 
+     @Override
+--- a/client/java/dev/anti/client/PaletteEditorScreen.java
++++ b/client/java/dev/anti/client/PaletteEditorScreen.java
+@@ -13,7 +13,6 @@
+ import net.minecraft.client.gui.components.Button;
+ import net.minecraft.client.gui.components.EditBox;
+ import net.minecraft.core.registries.BuiltInRegistries;
+-import net.minecraft.client.input.MouseButtonEvent;
+ import net.minecraft.network.chat.Component;
+ 
+ import java.io.IOException;
+@@ -277,10 +276,8 @@
+     }
+ 
+     @Override
+-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+-        double mouseX = event.x();
+-        double mouseY = event.y();
+-        if (event.button() == ScrollList.PRIMARY_BUTTON) {
++    public boolean mouseClicked(double mouseX, double mouseY, int button) {
++        if (button == ScrollList.PRIMARY_BUTTON) {
+             if (roleList.mouseClicked(mouseX, mouseY)) {
+                 roleIndex = roleList.selected;
+                 refreshBlocks();
+@@ -294,7 +291,7 @@
+                 return true;
+             }
+         }
+-        return super.mouseClicked(event, doubleClick);
++        return super.mouseClicked(mouseX, mouseY, button);
+     }
+ 
+     @Override
+--- a/client/java/dev/anti/client/PalettePickerScreen.java
++++ b/client/java/dev/anti/client/PalettePickerScreen.java
+@@ -9,7 +9,6 @@
+ import net.minecraft.client.gui.Font;
+ import net.minecraft.client.gui.GuiGraphics;
+ import net.minecraft.client.gui.screens.Screen;
+-import net.minecraft.client.input.MouseButtonEvent;
+ import net.minecraft.world.item.ItemStack;
+ import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
+ import net.minecraft.network.chat.Component;
+@@ -323,18 +322,18 @@
+             // Все публичные setTooltipForNextFrame без replaceExisting не перекрывают уже поставленный
+             // тултип (GuiGraphics.java:1192-1195), а виджеты ставят свой внутри super
+             // (:57-63) — поэтому просим заменить.
+-            ctx.setTooltipForNextFrame(font, font.split(tooltip, 150), DefaultTooltipPositioner.INSTANCE,
+-                    mouseX, mouseY, true);
++            ctx.renderTooltip(font, font.split(tooltip, 150), DefaultTooltipPositioner.INSTANCE,
++                    mouseX, mouseY);
+         }
+     }
+ 
+     @Override
+-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+-        if (event.button() == ScrollList.PRIMARY_BUTTON) {
++    public boolean mouseClicked(double mouseX, double mouseY, int button) {
++        if (button == ScrollList.PRIMARY_BUTTON) {
+             int i = -1;
+             if (tiles) {
+-                i = tileAt(event.x(), event.y());
+-            } else if (list.mouseClicked(event.x(), event.y())) {
++                i = tileAt(mouseX, mouseY);
++            } else if (list.mouseClicked(mouseX, mouseY)) {
+                 i = list.selected;
+             }
+             if (i >= 0) {
+@@ -351,7 +350,7 @@
+                 return true;
+             }
+         }
+-        return super.mouseClicked(event, doubleClick);
++        return super.mouseClicked(mouseX, mouseY, button);
+     }
+ 
+     @Override
+--- a/client/java/dev/anti/client/Preview3D.java
++++ b/client/java/dev/anti/client/Preview3D.java
+@@ -3,9 +3,8 @@
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.gui.GuiGraphics;
+ import com.mojang.blaze3d.platform.NativeImage;
+-import net.minecraft.client.renderer.RenderPipelines;
+ import net.minecraft.client.renderer.texture.DynamicTexture;
+-import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceLocation;
+ 
+ /**
+  * Текстура с 3D-предпросмотром: пиксели считает {@code VoxelRenderer}, здесь они загружаются на видеокарту
+@@ -15,7 +14,7 @@
+  */
+ final class Preview3D {
+     private final String name;
+-    private final Identifier id;
++    private final ResourceLocation id;
+     private DynamicTexture texture;
+     private int texW;
+     private int texH;
+@@ -27,7 +26,7 @@
+     /** Своя текстура под именем anti:name: так же рисуются и другие картинки, посчитанные на процессоре (круговое меню). */
+     Preview3D(String name) {
+         this.name = "anti:" + name;
+-        this.id = Identifier.tryParse(this.name);
++        this.id = ResourceLocation.tryParse(this.name);
+     }
+ 
+     boolean hasSize(int w, int h) {
+@@ -39,7 +38,7 @@
+             close(client);
+         }
+         if (texture == null) {
+-            texture = new DynamicTexture(name, w, h, true);
++            texture = new DynamicTexture(w, h, true);
+             client.getTextureManager().register(id, texture);
+             texW = w;
+             texH = h;
+@@ -56,7 +55,7 @@
+             for (int x = 0; x < w; x++) {
+                 int c = argb[y * w + x];
+                 // NativeImage хранит цвет как ABGR
+-                image.setPixelABGR(x, y, (c & 0xFF00FF00) | ((c >> 16) & 0xFF) | ((c & 0xFF) << 16));
++                image.setPixelRGBA(x, y, (c & 0xFF00FF00) | ((c >> 16) & 0xFF) | ((c & 0xFF) << 16));
+             }
+         }
+         texture.upload();
+@@ -68,7 +67,7 @@
+ 
+     void draw(GuiGraphics ctx, int x, int y, int drawW, int drawH) {
+         if (texture != null) {
+-            ctx.blit(RenderPipelines.GUI_TEXTURED, id, x, y, 0f, 0f, drawW, drawH, texW, texH, texW, texH);
++            ctx.blit(id, x, y, drawW, drawH, 0f, 0f, texW, texH, texW, texH);
+         }
+     }
+ 
+--- a/client/java/dev/anti/client/RadialMenu.java
++++ b/client/java/dev/anti/client/RadialMenu.java
+@@ -79,7 +79,7 @@
+         this.cx = screenW / 2;
+         this.cy = screenH / 2;
+         Minecraft mc = Minecraft.getInstance();
+-        int scale = Math.max(1, mc.getWindow().getGuiScale());
++        int scale = (int) (Math.max(1, mc.getWindow().getGuiScale()));
+         // картинка крупнее плитки: в середине кольца она показывается увеличенной
+         this.picturePx = Math.max(48, Math.min(224, Math.max(tile, (int) (ri * 1.2)) * scale));
+         this.pictures = new Preview3D[options.size()];
+@@ -150,7 +150,7 @@
+         Minecraft mc = Minecraft.getInstance();
+         hovered = indexAt(mouseX, mouseY);
+         if (!ring.ready()) {
+-            int scale = Math.min(2, Math.max(1, mc.getWindow().getGuiScale()));
++            int scale = (int) (Math.min(2, Math.max(1, mc.getWindow().getGuiScale())));
+             int px = 2 * (ro + 2) * scale;
+             ring.update(mc, px, px, ringPixels(px, scale));
+         }
+--- a/client/java/dev/anti/client/Theme.java
++++ b/client/java/dev/anti/client/Theme.java
+@@ -5,7 +5,6 @@
+ import net.minecraft.client.gui.GuiGraphics;
+ import net.minecraft.client.gui.components.AbstractWidget;
+ import net.minecraft.client.gui.narration.NarrationElementOutput;
+-import net.minecraft.client.input.MouseButtonEvent;
+ import net.minecraft.network.chat.Component;
+ 
+ import java.util.function.Consumer;
+@@ -114,7 +113,7 @@
+         }
+ 
+         @Override
+-        public void onClick(MouseButtonEvent event, boolean doubleClick) {
++        public void onClick(double mouseX, double mouseY) {
+             onPress.accept(this);
+         }
+ 
+--- a/client/java/dev/anti/client/VehicleGridScreen.java
++++ b/client/java/dev/anti/client/VehicleGridScreen.java
+@@ -6,7 +6,6 @@
+ import net.minecraft.client.gui.GuiGraphics;
+ import net.minecraft.client.gui.components.Button;
+ import net.minecraft.client.gui.screens.Screen;
+-import net.minecraft.client.input.MouseButtonEvent;
+ 
+ import java.util.ArrayList;
+ import java.util.List;
+@@ -88,7 +87,7 @@
+         // плитки такого размера, чтобы по высоте помещалось ROWS рядов
+         tile = Math.max(MIN_TILE, Math.min(MAX_TILE, (height - TOP - 34 + GAP) / ROWS - GAP - LABEL_H));
+         cols = Math.max(1, (width - 24 + GAP) / (tile + GAP));
+-        int scale = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
++        int scale = (int) (Math.max(1, Minecraft.getInstance().getWindow().getGuiScale()));
+         pixels = tile * scale;
+         closePictures();
+         pictures = new Preview3D[count()];
+@@ -206,16 +205,16 @@
+     }
+ 
+     @Override
+-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+-        if (event.button() == ScrollList.PRIMARY_BUTTON) {
+-            int i = tileAt(event.x(), event.y());
++    public boolean mouseClicked(double mouseX, double mouseY, int button) {
++        if (button == ScrollList.PRIMARY_BUTTON) {
++            int i = tileAt(mouseX, mouseY);
+             if (i >= 0) {
+                 onChoose.accept(i == 0 ? "" : models.get(i - 1).id());
+                 minecraft.setScreen(parent);
+                 return true;
+             }
+         }
+-        return super.mouseClicked(event, doubleClick);
++        return super.mouseClicked(mouseX, mouseY, button);
+     }
+ 
+     @Override
+--- a/client/java/dev/anti/client/WorldGeometry.java
++++ b/client/java/dev/anti/client/WorldGeometry.java
+@@ -3,8 +3,8 @@
+ import com.mojang.blaze3d.vertex.PoseStack;
+ import com.mojang.blaze3d.vertex.VertexConsumer;
+ import java.util.function.BiConsumer;
+-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
+-import net.minecraft.client.renderer.rendertype.RenderType;
++import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
++import net.minecraft.client.renderer.RenderType;
+ 
+ final class WorldGeometry {
+     private WorldGeometry() {}
+--- a/main/java/dev/anti/build/BlockCompatibility.java
++++ b/main/java/dev/anti/build/BlockCompatibility.java
+@@ -2,7 +2,7 @@
+ 
+ import java.util.Optional;
+ import net.minecraft.core.registries.BuiltInRegistries;
+-import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceLocation;
+ import net.minecraft.world.level.block.Block;
+ import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.level.block.state.properties.Property;
+@@ -12,7 +12,7 @@
+     private BlockCompatibility() {}
+ 
+     public static Optional<Block> find(String id) {
+-        Identifier identifier = Identifier.tryParse(id);
++        ResourceLocation identifier = ResourceLocation.tryParse(id);
+         if (identifier == null) {
+             return Optional.empty();
+         }
+@@ -41,7 +41,7 @@
+             default -> name.startsWith("poplar_") ? "birch_" + name.substring(7)
+                     : name.startsWith("pale_oak_") ? "birch_" + name.substring(9) : name;
+         };
+-        return BuiltInRegistries.BLOCK.getOptional(Identifier.withDefaultNamespace(replacement));
++        return BuiltInRegistries.BLOCK.getOptional(ResourceLocation.withDefaultNamespace(replacement));
+     }
+     /** Retain state properties supported by the replacement block. */
+     public static BlockState fallbackState(String text) {
+--- a/main/java/dev/anti/build/BlockResolver.java
++++ b/main/java/dev/anti/build/BlockResolver.java
+@@ -21,7 +21,7 @@
+ import net.minecraft.world.level.block.state.properties.SlabType;
+ import net.minecraft.core.registries.BuiltInRegistries;
+ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+-import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceLocation;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+ import net.minecraft.world.level.EmptyBlockGetter;
+@@ -275,7 +275,7 @@
+         BlockState state = furnitureStates.get(text);
+         if (state == null && !furnitureStates.containsKey(text)) {
+             try {
+-                state = net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, text, false).blockState();
++                state = net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), text, false).blockState();
+             } catch (com.mojang.brigadier.exceptions.CommandSyntaxException | RuntimeException e) {
+                 warnings.add("Мебель «" + text + "» не разобрана: " + e.getMessage());
+                 state = BlockCompatibility.fallbackState(text);
+--- a/main/java/dev/anti/build/BuildJob.java
++++ b/main/java/dev/anti/build/BuildJob.java
+@@ -11,7 +11,7 @@
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.core.BlockPos;
+ 
+-import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceLocation;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.level.ChunkPos;
+ 
+@@ -73,7 +73,7 @@
+                     z1 = Math.max(z1, op.pos().z());
+                 }
+             }
+-            neighbours = x0 > x1 ? List.of() : BuiltHouses.neighbours(world.dimension().identifier().toString(),
++            neighbours = x0 > x1 ? List.of() : BuiltHouses.neighbours(world.dimension().location().toString(),
+                     house != null ? house.id() : 0, new Pos(x0, y0, z0), new Pos(x1, y1, z1));
+         }
+         for (BuiltHouses.Entry e : neighbours) {
+@@ -264,7 +264,7 @@
+ 
+     /** Картина варианта data на клетке cell лицом в сторону facing; не держится на стене — не ставится. */
+     private void painting(Pos cell, Facing facing, String data) {
+-        Identifier id = Identifier.tryParse(data);
++        ResourceLocation id = ResourceLocation.tryParse(data);
+         if (id == null) {
+             return;
+         }
+@@ -273,7 +273,7 @@
+         if (variant.isEmpty()) {
+             return;
+         }
+-        var p = new net.minecraft.world.entity.decoration.painting.Painting(world, new BlockPos(cell.x(), cell.y(), cell.z()),
++        var p = new net.minecraft.world.entity.decoration.Painting(world, new BlockPos(cell.x(), cell.y(), cell.z()),
+                 net.minecraft.core.Direction.valueOf(facing.name()), variant.get());
+         if (p.survives() && world.addFreshEntity(p)) {
+             entities.add(p.getUUID());
+--- a/main/java/dev/anti/build/Chat.java
++++ b/main/java/dev/anti/build/Chat.java
+@@ -69,8 +69,8 @@
+     public static MutableComponent cmd(String command, String label) {
+         return Component.literal(label)
+                 .withStyle(Style.EMPTY.withColor(ChatFormatting.YELLOW).withUnderlined(true)
+-                        .withClickEvent(new ClickEvent.RunCommand(command))
+-                        .withHoverEvent(new HoverEvent.ShowText(
++                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
++                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, 
+                                 Component.literal("Нажмите, чтобы выполнить " + command))));
+     }
+ 
+@@ -78,8 +78,8 @@
+     public static MutableComponent type(String command, String label) {
+         return Component.literal(label)
+                 .withStyle(Style.EMPTY.withColor(ChatFormatting.YELLOW).withUnderlined(true)
+-                        .withClickEvent(new ClickEvent.SuggestCommand(command))
+-                        .withHoverEvent(new HoverEvent.ShowText(
++                        .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, command))
++                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, 
+                                 Component.literal("Нажмите, чтобы подставить в строку ввода: " + command))));
+     }
+ 
+--- a/main/java/dev/anti/build/HalfSlabs.java
++++ b/main/java/dev/anti/build/HalfSlabs.java
+@@ -1,7 +1,7 @@
+ package dev.anti.build;
+ 
+ import net.minecraft.core.registries.BuiltInRegistries;
+-import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceLocation;
+ import net.minecraft.world.level.block.Block;
+ import net.minecraft.world.level.block.Blocks;
+ import net.minecraft.world.level.block.SlabBlock;
+@@ -17,7 +17,7 @@
+         String id = BuiltInRegistries.BLOCK.getKey(surface).getPath();
+         for (String candidate : new String[] {id + "_slab", id.replace("_block", "") + "_slab", id.replace("bricks", "brick") + "_slab",
+                 id.replace("planks", "slab")}) {
+-            Block block = BuiltInRegistries.BLOCK.getOptional(Identifier.fromNamespaceAndPath("minecraft", candidate)).orElse(null);
++            Block block = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.fromNamespaceAndPath("minecraft", candidate)).orElse(null);
+             if (block instanceof SlabBlock) {
+                 return block;
+             }
+--- a/main/java/dev/anti/build/HouseRemoval.java
++++ b/main/java/dev/anti/build/HouseRemoval.java
+@@ -29,7 +29,7 @@
+  */
+ public final class HouseRemoval {
+     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS
+-            | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
++           ;
+ 
+     private HouseRemoval() {}
+ 
+@@ -41,7 +41,7 @@
+     public static Optional<LastBuild> remove(ServerLevel level, BuiltHouses.Entry house) {
+         Optional<Placement> placement = Placement.parse(house.at());
+         Optional<BuildRequest.Planned> planned = BuildRequest.parse(house.command())
+-                .flatMap(r -> r.plan(placement.map(p -> level.getMaxY() + 1 - p.groundY()).orElse(level.getHeight())));
++                .flatMap(r -> r.plan(placement.map(p -> level.getMaxBuildHeight() - p.groundY()).orElse(level.getHeight())));
+         if (placement.isEmpty() || planned.isEmpty() || planned.get().plan() == null) {
+             return Optional.empty();
+         }
+@@ -67,7 +67,7 @@
+             }
+         }
+         int ground = placement.get().groundY();
+-        String dimension = level.dimension().identifier().toString();
++        String dimension = level.dimension().location().toString();
+         List<BlockOp> ops = new ArrayList<>();
+         List<BlockState> placed = new ArrayList<>();
+         List<BlockState> original = new ArrayList<>();
+--- a/main/java/dev/anti/build/TerrainFit.java
++++ b/main/java/dev/anti/build/TerrainFit.java
+@@ -9,7 +9,7 @@
+ import dev.anti.architecture.RoomTemplates;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.registries.BuiltInRegistries;
+-import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceLocation;
+ import net.minecraft.world.level.Level;
+ import net.minecraft.world.level.block.Block;
+ import net.minecraft.tags.BlockTags;
+@@ -436,7 +436,7 @@
+                     return null;
+                 }
+                 int cut = state.indexOf('[');
+-                Identifier id = Identifier.tryParse(cut < 0 ? state : state.substring(0, cut));
++                ResourceLocation id = ResourceLocation.tryParse(cut < 0 ? state : state.substring(0, cut));
+                 Block block = id == null ? null : BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
+                 return block == null ? null : BuiltInRegistries.BLOCK.getKey(HalfSlabs.of(block)).toString();
+             }
+--- a/main/java/dev/anti/build/VanillaEngine.java
++++ b/main/java/dev/anti/build/VanillaEngine.java
+@@ -18,8 +18,7 @@
+      * ({@link HouseRemoval}): постройка ставит и снимает клетки пачками, а откат не должен будить
+      * раздатчики и рассыпать содержимое сундуков по всему зданию.
+      */
+-    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS
+-            | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
++    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS;
+ 
+     @Override
+     public String id() {
+--- a/main/java/dev/anti/net/AxiomAckPayload.java
++++ b/main/java/dev/anti/net/AxiomAckPayload.java
+@@ -4,7 +4,7 @@
+ import net.minecraft.network.RegistryFriendlyByteBuf;
+ import net.minecraft.network.codec.StreamCodec;
+ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+-import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceLocation;
+ 
+ /**
+  * Клиент — серверу: подтверждение по пакету {@link AxiomBatchPayload}. {@code ok=false} означает,
+@@ -14,7 +14,7 @@
+  * @param seq номер подтверждённого пакета (тот же, что в {@link AxiomBatchPayload#seq()})
+  */
+ public record AxiomAckPayload(long job, int seq, boolean ok, String error) implements CustomPacketPayload {
+-    public static final Type<AxiomAckPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath("anti", "axiom_ack"));
++    public static final Type<AxiomAckPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("anti", "axiom_ack"));
+     public static final StreamCodec<RegistryFriendlyByteBuf, AxiomAckPayload> CODEC =
+             CustomPacketPayload.codec(AxiomAckPayload::write, AxiomAckPayload::read);
+ 
+--- a/main/java/dev/anti/net/AxiomBatchPayload.java
++++ b/main/java/dev/anti/net/AxiomBatchPayload.java
+@@ -7,7 +7,7 @@
+ import net.minecraft.network.RegistryFriendlyByteBuf;
+ import net.minecraft.network.codec.StreamCodec;
+ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+-import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceLocation;
+ 
+ /**
+  * Сервер — клиенту: очередная пачка клеток постройки, которые должен поставить Axiom игрока
+@@ -27,7 +27,7 @@
+     /** Больше этого числа состояний в пачку не берём: палитра тоже должна оставаться небольшой. */
+     public static final int MAX_STATES = 4_096;
+ 
+-    public static final Type<AxiomBatchPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath("anti", "axiom_batch"));
++    public static final Type<AxiomBatchPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("anti", "axiom_batch"));
+     public static final StreamCodec<RegistryFriendlyByteBuf, AxiomBatchPayload> CODEC =
+             CustomPacketPayload.codec(AxiomBatchPayload::write, AxiomBatchPayload::read);
+ 
+--- a/main/java/dev/anti/net/EngineAnnouncePayload.java
++++ b/main/java/dev/anti/net/EngineAnnouncePayload.java
+@@ -4,7 +4,7 @@
+ import net.minecraft.network.RegistryFriendlyByteBuf;
+ import net.minecraft.network.codec.StreamCodec;
+ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+-import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceLocation;
+ 
+ /**
+  * Клиент — серверу: какие движки массовой постановки блоков у этого клиента (сообщается при входе в игру).
+@@ -17,7 +17,7 @@
+     public static final String AXIOM_MP = "axiom-mp";
+     public static final String NONE = "none";
+ 
+-    public static final Type<EngineAnnouncePayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath("anti", "engine_announce"));
++    public static final Type<EngineAnnouncePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("anti", "engine_announce"));
+     public static final StreamCodec<RegistryFriendlyByteBuf, EngineAnnouncePayload> CODEC =
+             CustomPacketPayload.codec(EngineAnnouncePayload::write, EngineAnnouncePayload::read);
+ 
+--- a/main/java/dev/anti/net/HouseInfoPayload.java
++++ b/main/java/dev/anti/net/HouseInfoPayload.java
+@@ -7,7 +7,7 @@
+ import net.minecraft.network.RegistryFriendlyByteBuf;
+ import net.minecraft.network.codec.StreamCodec;
+ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+-import net.minecraft.resources.Identifier;
++import net.minecraft.resources.ResourceLocation;
+ import net.minecraft.server.level.ServerPlayer;
+ 
+ /**
+@@ -16,7 +16,7 @@
+  */
+ public record HouseInfoPayload(int id, String command, String at, Pos min, Pos max) implements CustomPacketPayload {
+     // createType сам дописывает пространство имён minecraft:, поэтому id мода задаётся полностью
+-    public static final Type<HouseInfoPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath("anti", "house_info"));
++    public static final Type<HouseInfoPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("anti", "house_info"));
+     public static final StreamCodec<RegistryFriendlyByteBuf, HouseInfoPayload> CODEC = CustomPacketPayload.codec(HouseInfoPayload::write, HouseInfoPayload::read);
+ 
+     public static HouseInfoPayload none(Pos at) {
+--- a/main/java/dev/anti/registry/AntiCommands.java
++++ b/main/java/dev/anti/registry/AntiCommands.java
+@@ -93,7 +93,7 @@
+ 
+     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+         dispatcher.register(Commands.literal("anti")
+-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
++                .requires(source -> source.hasPermission(2))
+                 .then(Commands.literal("check").then(params(ctx -> run(ctx, Mode.CHECK))))
+                 .then(Commands.literal("build").then(params(ctx -> run(ctx, Mode.BUILD))))
+                 .then(Commands.literal("export").then(params(ctx -> run(ctx, Mode.EXPORT))))
+@@ -486,7 +486,7 @@
+             y1 = Math.max(y1, op.pos().y());
+             z1 = Math.max(z1, op.pos().z());
+         }
+-        return new BuiltHouses.Entry(0, level.dimension().identifier().toString(), request.text(), placement.text(),
++        return new BuiltHouses.Entry(0, level.dimension().location().toString(), request.text(), placement.text(),
+                 new Pos(x0, y0, z0), new Pos(x1, y1, z1));
+     }
+ 
+@@ -498,7 +498,7 @@
+             return 0;
+         }
+         Pos p = new Pos(IntegerArgumentType.getInteger(ctx, "x"), IntegerArgumentType.getInteger(ctx, "y"), IntegerArgumentType.getInteger(ctx, "z"));
+-        Optional<BuiltHouses.Entry> found = BuiltHouses.at(src.getLevel().dimension().identifier().toString(), p);
++        Optional<BuiltHouses.Entry> found = BuiltHouses.at(src.getLevel().dimension().location().toString(), p);
+         if (found.isEmpty()) {
+             src.sendFailure(Component.literal("Здесь нет постройки из реестра")
+                     .append(Chat.hint(" · клетка должна быть внутри дома")));
+@@ -522,7 +522,7 @@
+             return 0;
+         }
+         Pos p = new Pos(IntegerArgumentType.getInteger(ctx, "x"), IntegerArgumentType.getInteger(ctx, "y"), IntegerArgumentType.getInteger(ctx, "z"));
+-        Optional<BuiltHouses.Entry> found = BuiltHouses.at(ctx.getSource().getLevel().dimension().identifier().toString(), p);
++        Optional<BuiltHouses.Entry> found = BuiltHouses.at(ctx.getSource().getLevel().dimension().location().toString(), p);
+         HouseInfoPayload.send(player, found.map(HouseInfoPayload::of).orElse(HouseInfoPayload.none(p)));
+         return 1;
+     }
+@@ -606,7 +606,7 @@
+         // Земля: пол первого этажа заменяет верхний блок земли под ногами игрока (или под точкой голограммы).
+         int feetY = at != null ? at.target().y() : BlockPos.containing(src.getPosition()).getY();
+         int originY = feetY - 1 - requested.foundationDepth();
+-        int availableHeight = (src.getLevel().getMaxY() + 1) - originY;
++        int availableHeight = (src.getLevel().getMaxBuildHeight()) - originY;
+         ValidationResult result = SpecValidator.validate(requested, availableHeight);
+         for (Issue issue : result.issues()) {
+             MutableComponent note = switch (issue.severity()) {
+@@ -681,7 +681,7 @@
+         }
+         Pos origin = placement.origin(plan);
+ 
+-        if (origin.y() + plan.sizeY() > src.getLevel().getMaxY() + 1) {
++        if (origin.y() + plan.sizeY() > src.getLevel().getMaxBuildHeight()) {
+             src.sendFailure(Component.literal("Здание с крышей (" + plan.sizeY() + " блоков) не влезает по высоте мира")
+                     .append(Chat.hint(" · меньше этажей или ниже стройка")));
+             return 0;
+@@ -702,12 +702,12 @@
+         List<BlockOp> worldOps = fitted.ops();
+         if (replaced != null) {
+             // перестройка не залезает на соседние постройки реестра (углы участков у перекрёстка), если они не охватывают её
+-            worldOps = withoutForeign(src.getLevel().dimension().identifier().toString(), replaced.id(), worldOps);
++            worldOps = withoutForeign(src.getLevel().dimension().location().toString(), replaced.id(), worldOps);
+         }
+         PlacementCheck.Result check;
+         if (replaced != null) {
+             // при перестройке плитка своего благоустройства — не препятствие
+-            String dim = src.getLevel().dimension().identifier().toString();
++            String dim = src.getLevel().dimension().location().toString();
+             Pos[] own = bounds(worldOps);
+             int self = replaced.id();
+             check = PlacementCheck.run(src.getLevel(), worldOps, p -> BuiltHouses.hosting(dim, self, own[0], own[1], p));
+--- a/main/java/dev/anti/registry/StretchCommand.java
++++ b/main/java/dev/anti/registry/StretchCommand.java
+@@ -34,7 +34,7 @@
+ final class StretchCommand {
+     /** Ставим состояния как есть: без обновления соседей и формы, без выпадения предметов. */
+     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS
+-            | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
++           ;
+ 
+     // String.split("\s+") компилирует регулярку на каждый вызов — одной статической достаточно
+     private static final Pattern WS = Pattern.compile("\\s+");
+--- a/test/java/dev/anti/build/ChatTest.java
++++ b/test/java/dev/anti/build/ChatTest.java
+@@ -43,7 +43,8 @@
+         assertEquals("отменить", undo.getString());
+         ClickEvent click = undo.getStyle().getClickEvent();
+         assertNotNull(click, "подсказка «отменить» обязана нажиматься");
+-        assertEquals("/anti undo", assertInstanceOf(ClickEvent.RunCommand.class, click).command());
++        assertEquals(ClickEvent.Action.RUN_COMMAND, click.getAction());
++        assertEquals("/anti undo", click.getValue());
+     }
+ 
+     /** Команда с плейсхолдером не должна выполняться по клику: игрок получит синтаксическую ошибку. */
+@@ -53,7 +54,8 @@
+         assertEquals("перекрасить", repaint.getString());
+         ClickEvent click = repaint.getStyle().getClickEvent();
+         assertNotNull(click);
+-        assertEquals("/anti repaint <id>", assertInstanceOf(ClickEvent.SuggestCommand.class, click).command());
++        assertEquals(ClickEvent.Action.SUGGEST_COMMAND, click.getAction());
++        assertEquals("/anti repaint <id>", click.getValue());
+     }
+ 
+     @Test
+--- a/test/java/dev/anti/registry/AntiCommandsCompatibilityTest.java
++++ b/test/java/dev/anti/registry/AntiCommandsCompatibilityTest.java
+@@ -24,11 +24,12 @@
+         verify(anti);
+     }
+ 
++    @SuppressWarnings({"rawtypes", "unchecked"})
+     private static void verify(CommandNode<CommandSourceStack> node) {
+         if (node instanceof ArgumentCommandNode<CommandSourceStack, ?> argument) {
+             assertDoesNotThrow(() -> ArgumentTypeInfos.unpack(argument.getType()), node.getName());
+             if (argument.getCustomSuggestions() != null) {
+-                assertDoesNotThrow(() -> SuggestionProviders.getName(argument.getCustomSuggestions()), node.getName());
++                assertDoesNotThrow(() -> SuggestionProviders.getName((com.mojang.brigadier.suggestion.SuggestionProvider) argument.getCustomSuggestions()), node.getName());
+             }
+         }
+         node.getChildren().forEach(AntiCommandsCompatibilityTest::verify);

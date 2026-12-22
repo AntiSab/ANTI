@@ -187,11 +187,7 @@ public final class BlockResolver {
     }
 
     private static BlockState lookup(String id) {
-        Identifier identifier = Identifier.tryParse(id);
-        if (identifier == null) {
-            return null;
-        }
-        return BuiltInRegistries.BLOCK.get(identifier).map(holder -> holder.value().defaultBlockState()).orElse(null);
+        return BlockCompatibility.find(id).map(Block::defaultBlockState).orElse(null);
     }
 
     /** Подходит ли блок для роли (ступени для лестницы, дверь для двери, полный блок для стен и т.д.). */
@@ -282,7 +278,7 @@ public final class BlockResolver {
                 state = net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, text, false).blockState();
             } catch (com.mojang.brigadier.exceptions.CommandSyntaxException | RuntimeException e) {
                 warnings.add("Мебель «" + text + "» не разобрана: " + e.getMessage());
-                state = null;
+                state = BlockCompatibility.fallbackState(text);
             }
             furnitureStates.put(text, state);
         }

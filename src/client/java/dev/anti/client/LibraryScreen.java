@@ -10,7 +10,7 @@ import dev.anti.menu.PresetStore;
 import dev.anti.menu.PresetStore.Preset;
 import dev.anti.menu.PresetStore.Thumbnail;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -174,13 +174,13 @@ final class LibraryScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
         Theme.background(ctx, width, height);
-        super.extractRenderState(ctx, mouseX, mouseY, delta);
-        ctx.text(font, Lang.lit("Библиотека домов — двойной клик по плитке загружает дом в меню."), 12, 13, Theme.TEXT, false);
-        ctx.text(font, Lang.lit("Файлы лежат в config/anti/presets, их можно пересылать."), 12, 26, Theme.TEXT_DIM, false);
+        super.render(ctx, mouseX, mouseY, delta);
+        ctx.drawString(font, Lang.lit("Библиотека домов — двойной клик по плитке загружает дом в меню."), 12, 13, Theme.TEXT, false);
+        ctx.drawString(font, Lang.lit("Файлы лежат в config/anti/presets, их можно пересылать."), 12, 26, Theme.TEXT_DIM, false);
         if (houses.isEmpty()) {
-            ctx.text(font, Lang.lit("Пока пусто: в меню строителя нажмите «В библиотеку» и дайте дому название."), 12, TOP + 8, Theme.TEXT_OFF, false);
+            ctx.drawString(font, Lang.lit("Пока пусто: в меню строителя нажмите «В библиотеку» и дайте дому название."), 12, TOP + 8, Theme.TEXT_OFF, false);
         }
         int hovered = houseAt(mouseX, mouseY);
         for (int row = firstRow; row < Math.min(totalRows(), firstRow + visibleRows()); row++) {
@@ -194,14 +194,14 @@ final class LibraryScreen extends Screen {
         if (totalRows() > visibleRows()) {
             Component rows = Component.literal((firstRow + 1) + "–" + Math.min(totalRows(), firstRow + visibleRows())
                     + " / " + totalRows());
-            ctx.text(font, rows, width - 12 - font.width(rows), 13, Theme.TEXT_DIM, false);
+            ctx.drawString(font, rows, width - 12 - font.width(rows), 13, Theme.TEXT_DIM, false);
         }
         if (!status.getString().isEmpty()) {
-            ctx.text(font, status, 12, TOP - 12, 0xFFFFD060, false);
+            ctx.drawString(font, status, 12, TOP - 12, 0xFFFFD060, false);
         }
     }
 
-    private void drawCell(GuiGraphicsExtractor ctx, Preset preset, int x, int y, boolean hovered) {
+    private void drawCell(GuiGraphics ctx, Preset preset, int x, int y, boolean hovered) {
         int w = cellW();
         boolean selected = preset.fileName().equals(selectedFile);
         ctx.fill(x, y, x + w, y + cellH(), selected ? 0x806A3FD0 : hovered ? 0x40B48CFF : 0x801A0F33);
@@ -215,10 +215,10 @@ final class LibraryScreen extends Screen {
             picture.draw(ctx, x + 1, y + 1, w - 2, thumbH() - 1);
         } else {
             String none = Lang.tr("нет превью");
-            ctx.text(font, none, x + (w - font.width(none)) / 2, y + thumbH() / 2 - 4, Theme.TEXT_OFF, false);
+            ctx.drawString(font, none, x + (w - font.width(none)) / 2, y + thumbH() / 2 - 4, Theme.TEXT_OFF, false);
         }
-        ctx.text(font, fit(font, preset.name(), w - 10), x + 5, y + thumbH() + 3, Theme.TEXT, false);
-        ctx.text(font, fit(font, summary(preset), w - 10), x + 5, y + thumbH() + 14, Theme.TEXT_DIM, false);
+        ctx.drawString(font, fit(font, preset.name(), w - 10), x + 5, y + thumbH() + 3, Theme.TEXT, false);
+        ctx.drawString(font, fit(font, summary(preset), w - 10), x + 5, y + thumbH() + 14, Theme.TEXT_DIM, false);
     }
 
     // ---------- ввод ----------
@@ -276,7 +276,7 @@ final class LibraryScreen extends Screen {
         }
         MenuSnapshot.restore(model, preset.values());
         onLoaded.run();
-        minecraft.gui.setScreen(parent);
+        minecraft.setScreen(parent);
     }
 
     private void rename() {
@@ -338,6 +338,6 @@ final class LibraryScreen extends Screen {
 
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(parent);
+        minecraft.setScreen(parent);
     }
 }

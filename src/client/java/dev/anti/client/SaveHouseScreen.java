@@ -9,7 +9,7 @@ import dev.anti.menu.MenuSnapshot;
 import dev.anti.menu.PresetStore;
 import dev.anti.menu.PresetStore.Preset;
 import dev.anti.menu.PresetStore.Thumbnail;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -90,7 +90,7 @@ final class SaveHouseScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
         Theme.background(ctx, width, height);
         if (thumbnail != null) {
             if (!picture.ready()) {
@@ -100,11 +100,11 @@ final class SaveHouseScreen extends Screen {
             int h = HouseLibrary.THUMB_H * 3 / 4;
             picture.draw(ctx, width / 2 - w / 2, height / 2 - 30 - h, w, h);
         }
-        super.extractRenderState(ctx, mouseX, mouseY, delta);
+        super.render(ctx, mouseX, mouseY, delta);
         Component title = Lang.lit("Название дома в библиотеке");
-        ctx.text(font, title, width / 2 - font.width(title) / 2, height / 2 + 16, Theme.TEXT, false);
+        ctx.drawString(font, title, width / 2 - font.width(title) / 2, height / 2 + 16, Theme.TEXT, false);
         if (!status.getString().isEmpty()) {
-            ctx.text(font, status, width / 2 - font.width(status) / 2, height / 2 + 82, 0xFFFFD060, false);
+            ctx.drawString(font, status, width / 2 - font.width(status) / 2, height / 2 + 82, 0xFFFFD060, false);
         }
     }
 
@@ -115,6 +115,6 @@ final class SaveHouseScreen extends Screen {
 
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(parent);
+        minecraft.setScreen(parent);
     }
 }

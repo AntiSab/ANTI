@@ -56,9 +56,9 @@ class ComplexSamplesTest {
     }
 
     @Test
-    void defaultShopCafeAndWarehouseAreBuiltFromSamplesWithTheirCushions() {
-        assertTrue(cushions(plan(ComplexKind.SHOP)) >= 1, "в магазине нет подушек кассира из образца");
-        assertTrue(cushions(plan(ComplexKind.CAFE)) >= 4, "в кафе нет подушек-сидений из образца");
+    void defaultShopCafeAndWarehouseAreBuiltFromSamplesWithoutCushions() {
+        assertEquals(0, cushions(plan(ComplexKind.SHOP)));
+        assertEquals(0, cushions(plan(ComplexKind.CAFE)));
         BuildingPlan warehouse = plan(ComplexKind.WAREHOUSE);
         assertTrue(warehouse.ops().stream().anyMatch(o -> o.role() == Role.GATE_PANEL), "у склада нет ворот из образца");
         assertTrue(warehouse.ops().stream().anyMatch(o -> o.role() == Role.ROOF_STAIRS), "у склада нет скатной крыши образца");

@@ -29,7 +29,7 @@ public record HouseInfoPayload(int id, String command, String at, Pos min, Pos m
 
     /** Регистрация типа пакета; вызывается один раз из общего инициализатора мода. */
     public static void register() {
-        PayloadTypeRegistry.clientboundPlay().register(TYPE, CODEC);
+        PayloadTypeRegistry.playS2C().register(TYPE, CODEC);
     }
 
     public static void send(ServerPlayer player, BuiltHouses.Entry e) {

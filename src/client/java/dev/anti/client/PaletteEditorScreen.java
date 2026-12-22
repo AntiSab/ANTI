@@ -8,7 +8,7 @@ import dev.anti.menu.RoleLabels;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -158,7 +158,7 @@ final class PaletteEditorScreen extends Screen {
         blockList.selected = -1;
     }
 
-    private void drawRole(GuiGraphicsExtractor ctx, Font font, Role role, int x, int y, int w, int h,
+    private void drawRole(GuiGraphics ctx, Font font, Role role, int x, int y, int w, int h,
                           boolean selected, boolean hovered, int mouseX, int mouseY) {
         if (selected) {
             ctx.fill(x, y, x + w, y + h, 0x664C7DFF);
@@ -172,11 +172,11 @@ final class PaletteEditorScreen extends Screen {
         } else {
             ctx.fill(x + 2, y + 3, x + 18, y + 19, 0xFF404040);
         }
-        ctx.text(font, RoleLabels.of(role), x + 22, y + 3, 0xFFFFFFFF, false);
-        ctx.text(font, shorten(font, id, w - 26), x + 22, y + 12, 0xFF909090, false);
+        ctx.drawString(font, RoleLabels.of(role), x + 22, y + 3, 0xFFFFFFFF, false);
+        ctx.drawString(font, shorten(font, id, w - 26), x + 22, y + 12, 0xFF909090, false);
     }
 
-    private void drawBlock(GuiGraphicsExtractor ctx, Font font, BlockIcons.Entry entry, int x, int y, int w, int h,
+    private void drawBlock(GuiGraphics ctx, Font font, BlockIcons.Entry entry, int x, int y, int w, int h,
                            boolean selected, boolean hovered, int mouseX, int mouseY) {
         if (selected) {
             ctx.fill(x, y, x + w, y + h, 0x664C7DFF);
@@ -184,8 +184,8 @@ final class PaletteEditorScreen extends Screen {
             ctx.fill(x, y, x + w, y + h, 0x33FFFFFF);
         }
         BlockIcons.draw(ctx, entry.stack(), entry.color(), x + 2, y + 3);
-        ctx.text(font, shorten(font, entry.block().getName().getString(), w - 26), x + 22, y + 3, 0xFFFFFFFF, false);
-        ctx.text(font, shorten(font, entry.id(), w - 26), x + 22, y + 12, 0xFF909090, false);
+        ctx.drawString(font, shorten(font, entry.block().getName().getString(), w - 26), x + 22, y + 3, 0xFFFFFFFF, false);
+        ctx.drawString(font, shorten(font, entry.id(), w - 26), x + 22, y + 12, 0xFF909090, false);
     }
 
     private static String shorten(Font font, String text, int maxWidth) {
@@ -255,24 +255,24 @@ final class PaletteEditorScreen extends Screen {
             return;
         }
         afterSave.accept(id);
-        minecraft.gui.setScreen(done);
+        minecraft.setScreen(done);
     }
 
     // ---------- отрисовка и ввод ----------
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
         ctx.fill(0, 0, width, height, 0xD0000000);
-        super.extractRenderState(ctx, mouseX, mouseY, delta);
-        ctx.text(font, dev.anti.lang.Lang.lit("ID"), 10, 12, 0xFFFFFFFF, false);
-        ctx.text(font, dev.anti.lang.Lang.lit("Имя"), 142, 12, 0xFFFFFFFF, false);
+        super.render(ctx, mouseX, mouseY, delta);
+        ctx.drawString(font, dev.anti.lang.Lang.lit("ID"), 10, 12, 0xFFFFFFFF, false);
+        ctx.drawString(font, dev.anti.lang.Lang.lit("Имя"), 142, 12, 0xFFFFFFFF, false);
         int rx = 10 + 190 + 8;
-        ctx.text(font, dev.anti.lang.Lang.lit("Роли палитры"), 10, 32, 0xFFB0B0B0, false);
-        ctx.text(font, dev.anti.lang.Lang.lit("Поиск:"), rx, 32, 0xFFFFFFFF, false);
+        ctx.drawString(font, dev.anti.lang.Lang.lit("Роли палитры"), 10, 32, 0xFFB0B0B0, false);
+        ctx.drawString(font, dev.anti.lang.Lang.lit("Поиск:"), rx, 32, 0xFFFFFFFF, false);
         roleList.render(ctx, font, mouseX, mouseY);
         blockList.render(ctx, font, mouseX, mouseY);
         if (!status.isEmpty()) {
-            ctx.text(font, dev.anti.lang.Lang.lit(status), 10, height - 40, statusColor, false);
+            ctx.drawString(font, dev.anti.lang.Lang.lit(status), 10, height - 40, statusColor, false);
         }
     }
 
@@ -308,6 +308,6 @@ final class PaletteEditorScreen extends Screen {
 
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(back);
+        minecraft.setScreen(back);
     }
 }

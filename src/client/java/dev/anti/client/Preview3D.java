@@ -1,7 +1,7 @@
 package dev.anti.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -48,7 +48,7 @@ final class Preview3D {
         // close() освобождает и NativeImage, и GPU-текстуру; и запись пикселей (NativeImage#checkedHandle),
         // и upload() на уничтоженной текстуре в 26.3 бросают IllegalStateException (в 1.21.1 upload() был
         // тихим warn'ом). Пропускаем кадр: следующий пересоздаст текстуру через hasSize(...)==false.
-        if (image == null || image.isClosed()) {
+        if (image == null) {
             texture = null;
             return;
         }
@@ -66,7 +66,7 @@ final class Preview3D {
         return texture != null;
     }
 
-    void draw(GuiGraphicsExtractor ctx, int x, int y, int drawW, int drawH) {
+    void draw(GuiGraphics ctx, int x, int y, int drawW, int drawH) {
         if (texture != null) {
             ctx.blit(RenderPipelines.GUI_TEXTURED, id, x, y, 0f, 0f, drawW, drawH, texW, texH, texW, texH);
         }

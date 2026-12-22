@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Лавочки по образцам игрока: все виды встречаются в парках, ставятся в любую сторону, подушки разные. */
 class BenchTemplatesTest {
     private static final Set<Role> BENCH = EnumSet.of(Role.SHUTTER, Role.STAIRS, Role.FRAME_SLAB, Role.CAMPFIRE_SEAT,
-            Role.FRAME_SHELF, Role.BENCH_BUTTON, Role.CUSHION);
+            Role.FRAME_SHELF, Role.BENCH_BUTTON);
 
     /** Диван со спинкой с севера — ровно как в образце: спинка-люки открыты на север, подлокотники на запад и восток. */
     @Test
@@ -57,9 +57,8 @@ class BenchTemplatesTest {
     }
 
     @Test
-    void parksUseEveryKindOfBenchAndDifferentCushions() {
+    void parksUseEveryKindOfBenchWithoutCushions() {
         Set<Role> seen = new HashSet<>();
-        int cushions = 0;
         for (int seed = 1; seed <= 80; seed++) {
             BuildingSpec s = SpecValidator.validate(BuildingSpec.forComplex(BuildingSpec.defaultsFor(BuildingType.COMPLEX),
                     ComplexKind.PARK).toBuilder().seed(seed).build(), 1000).spec();
@@ -68,38 +67,18 @@ class BenchTemplatesTest {
                 if (BENCH.contains(o.role()) && o.pos().y() == s.foundationDepth() + 1) {
                     seen.add(o.role());
                 }
-                // подушка — отметка в клетке над сиденьем
-                if (o.role() == Role.CUSHION && o.pos().y() == s.foundationDepth() + 2) {
-                    seen.add(o.role());
-                    cushions++;
-                }
             }
         }
         assertEquals(BENCH, seen, "не все виды лавочек встречаются");
-        assertTrue(cushions >= 40, "подушек мало: " + cushions);
     }
 
-    /** Подушки на высоте как в образце: над люками 3/16, ступенями 6/16, плитами 8/16, на кнопках +2/16; поворот по спинке. */
     @Test
-    void cushionsSitAtTheSampleHeight() {
-        java.util.Map<String, Integer> sample = java.util.Map.of("люки", 3, "ступени", 6, "ступени-подлокотники", 8, "плиты", 8,
-                "высокие ступени", 12, "костры", 4, "кресло", 0, "диван", 0, "диван из полок", 0);
-        for (BenchTemplates.Template t : BenchTemplates.ALL) {
-            assertEquals(sample.get(t.name()), t.cushionY(), t.name());
-        }
-        Set<Integer> heights = new HashSet<>();
+    void benchesDoNotGenerateCushionMarkers() {
         for (int seed = 0; seed < 200; seed++) {
             PlanGrid g = new PlanGrid(20, 20, 4);
             BenchTemplates.place(g, new SplittableRandom(seed), 10, 10, 1, Facing.EAST, Facing.SOUTH, 4);
-            for (BlockOp o : g.cells.values()) {
-                if (o.role() == Role.CUSHION) {
-                    assertEquals(2, o.pos().y(), "подушка не над сиденьем");
-                    assertEquals(Facing.EAST, o.facing(), "подушка повёрнута по спинке");
-                    heights.add(o.mask());
-                }
-            }
+            assertTrue(g.cells.values().stream().noneMatch(op -> op.role() == Role.CUSHION));
         }
-        assertEquals(Set.of(0, 2, 3, 4, 6, 8, 12), heights);
     }
 
     /** Двойные двери открываются в разные стороны, и петли не сбиваются при повороте здания. */
